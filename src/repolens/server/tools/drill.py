@@ -5,6 +5,7 @@ import sqlite3
 from pathlib import Path
 from typing import Literal
 
+from repolens.semantic.cache import lookup_or_enqueue
 from repolens.server.tools.pinpoint import _row_to_symbol_ref
 from repolens.server.types import SymbolDetail
 
@@ -16,10 +17,7 @@ def drill(
     qualified_name: str,
     level: Literal[1, 2, 3],
 ) -> SymbolDetail | None:
-    """Return the symbol's metadata, L2 summary (if any), and/or raw source.
-
-    `level=2` returns `summary=None` until Plan 04 populates the L2 cache.
-    """
+    """Return the symbol's metadata, L2 summary (if cached), and/or raw source."""
     row = conn.execute(
         "SELECT s.*, f.path AS path FROM symbols s "
         "JOIN files f ON f.id = s.file_id "
@@ -32,6 +30,12 @@ def drill(
 
     summary: str | None = None
     source: str | None = None
+
+    if level >= 2:
+        cached = lookup_or_enqueue(conn, content_hash=row["content_hash"])
+        if cached is not None:
+            summary = cached["summary"]
+
     if level == 3:
         abs_path = repo_root / row["path"]
         try:
