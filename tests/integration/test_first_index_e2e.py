@@ -10,6 +10,7 @@ from click.testing import CliRunner
 
 from repolens.cli.main import cli
 from repolens.store.connection import open_store
+from repolens.store.schema import SCHEMA_VERSION
 
 
 def _git_init_with_commit(target: Path) -> str:
@@ -97,6 +98,6 @@ def test_doctor_reports_after_init(tiny_repo_path: Path, tmp_path: Path):
     runner.invoke(cli, ["init", "--repo", str(work)])
     res = runner.invoke(cli, ["doctor", "--repo", str(work)])
     assert res.exit_code == 0
-    assert "schema_version: 1" in res.output
+    assert f"schema_version: {SCHEMA_VERSION}" in res.output
     assert "files:" in res.output
     assert "symbols:" in res.output
