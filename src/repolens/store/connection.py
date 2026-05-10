@@ -39,6 +39,36 @@ _MIGRATIONS: dict[int, list[str]] = {
         # Backfill: rebuild FTS index from existing symbols rows.
         "INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild');",
     ],
+    3: [
+        """
+        CREATE TABLE IF NOT EXISTS semantic_cache (
+            content_hash    TEXT PRIMARY KEY,
+            summary         TEXT NOT NULL,
+            role_tags       TEXT NOT NULL,
+            side_effects    TEXT,
+            confidence      REAL NOT NULL,
+            generated_at    INTEGER NOT NULL,
+            generator_model TEXT NOT NULL
+        );
+        """,
+        """
+        CREATE VIRTUAL TABLE IF NOT EXISTS semantic_cache_fts USING fts5(
+            summary,
+            content='semantic_cache',
+            content_rowid='rowid',
+            tokenize='porter'
+        );
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS l2_queue (
+            content_hash TEXT PRIMARY KEY,
+            enqueued_at  INTEGER NOT NULL,
+            attempts     INTEGER NOT NULL DEFAULT 0,
+            last_error   TEXT
+        );
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_l2_queue_attempts ON l2_queue(attempts, enqueued_at);",
+    ],
 }
 
 
