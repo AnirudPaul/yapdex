@@ -35,3 +35,28 @@ def test_meta_has_schema_version_row_after_init(memory_db: sqlite3.Connection):
     row = cur.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
     assert row is not None
     assert int(row["value"]) == SCHEMA_VERSION
+
+
+def test_commit_history_table_exists(memory_db: sqlite3.Connection):
+    cur = memory_db.cursor()
+    for stmt in SCHEMA_STATEMENTS:
+        cur.executescript(stmt)
+    memory_db.commit()
+    rows = cur.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+    ).fetchall()
+    names = {r["name"] for r in rows}
+    assert "commit_history" in names
+
+
+def test_commit_history_columns(memory_db: sqlite3.Connection):
+    cur = memory_db.cursor()
+    for stmt in SCHEMA_STATEMENTS:
+        cur.executescript(stmt)
+    memory_db.commit()
+    cols = {r["name"] for r in cur.execute("PRAGMA table_info(commit_history)")}
+    assert {"seq", "commit_hash", "indexed_at"}.issubset(cols)
+
+
+def test_schema_version_is_2():
+    assert SCHEMA_VERSION == 2
