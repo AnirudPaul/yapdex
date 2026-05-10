@@ -1,0 +1,37 @@
+import sqlite3
+
+from repolens.store.schema import SCHEMA_STATEMENTS, SCHEMA_VERSION
+
+
+def test_schema_version_is_int():
+    assert isinstance(SCHEMA_VERSION, int)
+    assert SCHEMA_VERSION >= 1
+
+
+def test_schema_executes_cleanly_on_empty_db(memory_db: sqlite3.Connection):
+    cur = memory_db.cursor()
+    for stmt in SCHEMA_STATEMENTS:
+        cur.executescript(stmt)
+    memory_db.commit()
+
+
+def test_required_tables_exist_after_schema_apply(memory_db: sqlite3.Connection):
+    cur = memory_db.cursor()
+    for stmt in SCHEMA_STATEMENTS:
+        cur.executescript(stmt)
+    memory_db.commit()
+    rows = cur.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+    ).fetchall()
+    names = {r["name"] for r in rows}
+    assert {"meta", "files", "symbols", "calls", "imports", "errors"}.issubset(names)
+
+
+def test_meta_has_schema_version_row_after_init(memory_db: sqlite3.Connection):
+    cur = memory_db.cursor()
+    for stmt in SCHEMA_STATEMENTS:
+        cur.executescript(stmt)
+    memory_db.commit()
+    row = cur.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+    assert row is not None
+    assert int(row["value"]) == SCHEMA_VERSION

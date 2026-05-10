@@ -1,0 +1,84 @@
+"""SQLite schema for the L1 structural index.
+
+L2/L3 tables are added in later plans. Bumping SCHEMA_VERSION requires a
+migration step in connection.py.
+"""
+from __future__ import annotations
+
+SCHEMA_VERSION = 1
+
+SCHEMA_STATEMENTS: list[str] = [
+    """
+    CREATE TABLE IF NOT EXISTS meta (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS files (
+        id                   INTEGER PRIMARY KEY,
+        path                 TEXT UNIQUE NOT NULL,
+        language             TEXT NOT NULL,
+        last_modified_commit TEXT NOT NULL,
+        deleted              INTEGER NOT NULL DEFAULT 0
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_files_path ON files(path);",
+    """
+    CREATE TABLE IF NOT EXISTS symbols (
+        id              INTEGER PRIMARY KEY,
+        file_id         INTEGER NOT NULL REFERENCES files(id),
+        name            TEXT NOT NULL,
+        qualified_name  TEXT NOT NULL,
+        kind            TEXT NOT NULL,
+        signature       TEXT,
+        byte_start      INTEGER NOT NULL,
+        byte_end        INTEGER NOT NULL,
+        line_start      INTEGER NOT NULL,
+        line_end        INTEGER NOT NULL,
+        content_hash    TEXT NOT NULL,
+        commit_hash     TEXT NOT NULL,
+        is_public       INTEGER NOT NULL DEFAULT 1,
+        resolution      TEXT NOT NULL DEFAULT 'full'
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_symbols_name          ON symbols(name);",
+    "CREATE INDEX IF NOT EXISTS idx_symbols_qname         ON symbols(qualified_name);",
+    "CREATE INDEX IF NOT EXISTS idx_symbols_file          ON symbols(file_id);",
+    "CREATE INDEX IF NOT EXISTS idx_symbols_content_hash  ON symbols(content_hash);",
+    """
+    CREATE TABLE IF NOT EXISTS calls (
+        id           INTEGER PRIMARY KEY,
+        caller_id    INTEGER NOT NULL REFERENCES symbols(id),
+        callee_id    INTEGER REFERENCES symbols(id),
+        callee_name  TEXT NOT NULL,
+        byte_start   INTEGER NOT NULL,
+        byte_end     INTEGER NOT NULL
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_calls_caller       ON calls(caller_id);",
+    "CREATE INDEX IF NOT EXISTS idx_calls_callee       ON calls(callee_id);",
+    "CREATE INDEX IF NOT EXISTS idx_calls_callee_name  ON calls(callee_name);",
+    """
+    CREATE TABLE IF NOT EXISTS imports (
+        id             INTEGER PRIMARY KEY,
+        file_id        INTEGER NOT NULL REFERENCES files(id),
+        module         TEXT NOT NULL,
+        imported_name  TEXT,
+        alias          TEXT
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_imports_file    ON imports(file_id);",
+    "CREATE INDEX IF NOT EXISTS idx_imports_module  ON imports(module);",
+    """
+    CREATE TABLE IF NOT EXISTS errors (
+        id           INTEGER PRIMARY KEY,
+        occurred_at  INTEGER NOT NULL,
+        file_path    TEXT,
+        error_type   TEXT NOT NULL,
+        message      TEXT NOT NULL,
+        traceback    TEXT
+    );
+    """,
+    f"INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '{SCHEMA_VERSION}');",
+]
