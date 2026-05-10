@@ -36,9 +36,17 @@ LANG_DEF_NODES: dict[str, list[tuple[str, str, str]]] = {
 }
 
 
+# Same packaging-layout prefixes used by indexer.pipeline._module_dotted_for_python.
+# Kept in sync manually; if a third prefix is needed, refactor into a shared util.
+_PACKAGING_LAYOUT_PREFIXES: tuple[str, ...] = ("src", "lib")
+
+
 def _module_dotted_for(path: str) -> str:
     no_ext = path.rsplit(".", 1)[0]
-    return no_ext.replace("/", ".").replace("\\", ".")
+    parts = no_ext.replace("\\", "/").split("/")
+    if parts and parts[0] in _PACKAGING_LAYOUT_PREFIXES:
+        parts = parts[1:]
+    return ".".join(parts)
 
 
 def _walk(

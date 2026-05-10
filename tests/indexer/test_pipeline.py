@@ -1,6 +1,22 @@
 from pathlib import Path
 
-from repolens.indexer.pipeline import index_one_file
+from repolens.indexer.pipeline import _module_dotted_for_python, index_one_file
+
+
+def test_module_dotted_strips_src_layout_prefix():
+    """src/ and lib/ are packaging conventions, not part of the import path."""
+    assert _module_dotted_for_python("src/repolens/cli/main.py") == "repolens.cli.main"
+    assert _module_dotted_for_python("lib/foo/bar.py") == "foo.bar"
+
+
+def test_module_dotted_no_strip_when_not_layout_prefix():
+    assert _module_dotted_for_python("tests/conftest.py") == "tests.conftest"
+    assert _module_dotted_for_python("main.py") == "main"
+
+
+def test_module_dotted_strips_init():
+    assert _module_dotted_for_python("src/repolens/__init__.py") == "repolens"
+    assert _module_dotted_for_python("pkg/__init__.py") == "pkg"
 
 
 def test_python_pipeline_emits_symbols_and_calls(tiny_repo_path: Path):

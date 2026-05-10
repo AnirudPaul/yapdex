@@ -9,10 +9,18 @@ from repolens.parsers.generic_parser import parse_generic
 from repolens.parsers.python_parser import parse_python
 from repolens.resolver.jedi_resolver import resolve_python
 
+# Top-level directories that are packaging-layout conventions, not part of the
+# actual Python import path. Stripped from qualified_name so cross-file
+# resolution matches Jedi's `full_name` (which uses the import path, not the
+# filesystem path).
+_PACKAGING_LAYOUT_PREFIXES: tuple[str, ...] = ("src", "lib")
+
 
 def _module_dotted_for_python(rel_path: str) -> str:
     no_ext = rel_path[:-3] if rel_path.endswith(".py") else rel_path
     parts = no_ext.split("/")
+    if parts and parts[0] in _PACKAGING_LAYOUT_PREFIXES:
+        parts = parts[1:]
     if parts and parts[-1] == "__init__":
         parts = parts[:-1]
     return ".".join(parts) if parts else "__main__"
