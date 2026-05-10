@@ -70,14 +70,36 @@ def test_row_factory_is_row(tmp_db_path: Path):
 
 
 def test_open_rejects_old_schema_version(tmp_db_path: Path):
-    """User downgraded repolens; on-disk schema is older than supported."""
+    """Schema versions older than any registered migration must error."""
     conn = open_store(tmp_db_path)
     conn.execute(
         "UPDATE meta SET value=? WHERE key='schema_version'",
-        ("0",),  # any value < SCHEMA_VERSION triggers the rejection branch
+        ("0",),  # no migration registered for 0 → 1
     )
     conn.commit()
     conn.close()
 
     with pytest.raises(SchemaTooNewError):
         open_store(tmp_db_path)
+
+
+def test_open_migrates_v1_to_v2(tmp_db_path: Path):
+    """A db that was created at schema_version=1 should auto-migrate to 2 on open."""
+    raw = sqlite3.connect(str(tmp_db_path))
+    raw.executescript("""
+        CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        INSERT INTO meta(key, value) VALUES('schema_version', '1');
+    """)
+    raw.commit()
+    raw.close()
+
+    conn = open_store(tmp_db_path)
+    try:
+        rows = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='commit_history'"
+        ).fetchall()
+        assert len(rows) == 1
+        v = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        assert int(v["value"]) == SCHEMA_VERSION
+    finally:
+        conn.close()
