@@ -1,20 +1,21 @@
-"""`repo_overview` — cold-start structural summary."""
+"""`repo_overview` — cold-start structural + semantic summary."""
 from __future__ import annotations
 
+import json
 import sqlite3
+from collections import Counter
 
 from repolens.server.types import RepoOverview
 
+_FRAMEWORK_SIGNAL_TAGS: frozenset[str] = frozenset({
+    "http_handler", "route_handler", "middleware",
+    "cli_command", "scheduler", "worker", "queue_consumer", "queue_producer",
+    "migration", "entry_point",
+})
+
 
 def repo_overview(conn: sqlite3.Connection) -> RepoOverview:
-    """Return a small structural overview of the indexed repo.
-
-    Plan 03 ships:
-    - languages: file count per language
-    - top_packages: top-level dotted package names
-    - entry_points: modules exposing a public `main` symbol
-    - framework_signals: empty in Plan 03 (Plan 04 fills via LLM)
-    """
+    """Return a small structural + semantic overview of the indexed repo."""
     head_row = conn.execute(
         "SELECT value FROM meta WHERE key='last_indexed_commit'"
     ).fetchone()
@@ -48,10 +49,21 @@ def repo_overview(conn: sqlite3.Connection) -> RepoOverview:
     ).fetchall()
     entry_points = [r["qualified_name"] for r in entry_rows]
 
+    tag_counter: Counter[str] = Counter()
+    for r in conn.execute("SELECT role_tags FROM semantic_cache"):
+        try:
+            tags = json.loads(r["role_tags"]) if r["role_tags"] else []
+        except json.JSONDecodeError:
+            continue
+        for t in tags:
+            if t in _FRAMEWORK_SIGNAL_TAGS:
+                tag_counter[t] += 1
+    framework_signals = [t for t, _ in tag_counter.most_common(5)]
+
     return RepoOverview(
         head_commit=head_commit,
         languages=languages,
         top_packages=top_packages,
         entry_points=entry_points,
-        framework_signals=[],
+        framework_signals=framework_signals,
     )

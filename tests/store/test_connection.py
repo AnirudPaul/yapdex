@@ -188,3 +188,43 @@ def test_open_migrates_v2_to_v3(tmp_db_path: Path):
         assert int(v["value"]) == SCHEMA_VERSION
     finally:
         conn.close()
+
+
+def test_open_migrates_v3_to_v4(tmp_db_path: Path):
+    """A db at schema_version=3 should auto-migrate to 4 (adds L2 tables)."""
+    import sqlite3
+    raw = sqlite3.connect(str(tmp_db_path))
+    raw.executescript("""
+        CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        INSERT INTO meta(key, value) VALUES('schema_version', '3');
+        CREATE TABLE symbols (
+            id INTEGER PRIMARY KEY,
+            file_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            qualified_name TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            signature TEXT,
+            byte_start INTEGER NOT NULL,
+            byte_end INTEGER NOT NULL,
+            line_start INTEGER NOT NULL,
+            line_end INTEGER NOT NULL,
+            content_hash TEXT NOT NULL,
+            commit_hash TEXT NOT NULL,
+            is_public INTEGER NOT NULL DEFAULT 1,
+            resolution TEXT NOT NULL DEFAULT 'full'
+        );
+    """)
+    raw.commit()
+    raw.close()
+
+    conn = open_store(tmp_db_path)
+    try:
+        for table in ("semantic_cache", "semantic_cache_fts", "l2_queue"):
+            rows = conn.execute(
+                "SELECT name FROM sqlite_master WHERE name=?", (table,)
+            ).fetchall()
+            assert len(rows) == 1, f"missing {table} after v3→v4 migration"
+        v = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        assert int(v["value"]) == SCHEMA_VERSION
+    finally:
+        conn.close()

@@ -1,6 +1,7 @@
 """Insert/upsert helpers for the L1 index."""
 from __future__ import annotations
 
+import json
 import sqlite3
 
 
@@ -155,3 +156,88 @@ def append_commit_history(
             ")",
             (excess,),
         )
+
+
+L2_MAX_ATTEMPTS: int = 5
+
+
+def upsert_semantic_cache(
+    conn: sqlite3.Connection,
+    *,
+    content_hash: str,
+    summary: str,
+    role_tags: list[str],
+    side_effects: list[str] | None,
+    confidence: float,
+    generated_at: int,
+    generator_model: str,
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO semantic_cache (
+            content_hash, summary, role_tags, side_effects,
+            confidence, generated_at, generator_model
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(content_hash) DO UPDATE SET
+            summary = excluded.summary,
+            role_tags = excluded.role_tags,
+            side_effects = excluded.side_effects,
+            confidence = excluded.confidence,
+            generated_at = excluded.generated_at,
+            generator_model = excluded.generator_model
+        """,
+        (
+            content_hash, summary,
+            json.dumps(list(role_tags)),
+            json.dumps(list(side_effects)) if side_effects is not None else None,
+            float(confidence), int(generated_at), generator_model,
+        ),
+    )
+
+
+def enqueue_l2(conn: sqlite3.Connection, *, content_hash: str, enqueued_at: int) -> None:
+    """Add `content_hash` to the work queue. No-op if already queued."""
+    conn.execute(
+        "INSERT OR IGNORE INTO l2_queue (content_hash, enqueued_at) VALUES (?, ?)",
+        (content_hash, int(enqueued_at)),
+    )
+
+
+def dequeue_l2(conn: sqlite3.Connection) -> str | None:
+    """Return the next content_hash to process. Skips entries past L2_MAX_ATTEMPTS."""
+    row = conn.execute(
+        """
+        SELECT content_hash FROM l2_queue
+        WHERE attempts < ?
+        ORDER BY attempts ASC, enqueued_at ASC
+        LIMIT 1
+        """,
+        (L2_MAX_ATTEMPTS,),
+    ).fetchone()
+    return row["content_hash"] if row else None
+
+
+def mark_l2_failed(
+    conn: sqlite3.Connection,
+    *,
+    content_hash: str,
+    error: str,
+) -> None:
+    conn.execute(
+        "UPDATE l2_queue SET attempts = attempts + 1, last_error = ? "
+        "WHERE content_hash = ?",
+        (error, content_hash),
+    )
+
+
+def mark_l2_done(conn: sqlite3.Connection, *, content_hash: str) -> None:
+    """Remove a successfully-generated entry from the queue."""
+    conn.execute("DELETE FROM l2_queue WHERE content_hash = ?", (content_hash,))
+
+
+def get_l2_pending_count(conn: sqlite3.Connection) -> int:
+    row = conn.execute(
+        "SELECT COUNT(*) AS n FROM l2_queue WHERE attempts < ?",
+        (L2_MAX_ATTEMPTS,),
+    ).fetchone()
+    return int(row["n"])

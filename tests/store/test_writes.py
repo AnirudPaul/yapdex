@@ -1,14 +1,20 @@
+import json
 from pathlib import Path
 
 from repolens.store.connection import open_store
 from repolens.store.writes import (
     append_commit_history,
     delete_file_and_all_records,
+    dequeue_l2,
+    enqueue_l2,
+    get_l2_pending_count,
     insert_call,
     insert_file,
     insert_import,
     insert_symbol,
+    mark_l2_failed,
     set_meta,
+    upsert_semantic_cache,
 )
 
 
@@ -195,5 +201,137 @@ def test_inserted_symbol_is_searchable_via_fts(tmp_db_path: Path):
         ).fetchall()
         assert len(rows) == 1
         assert rows[0]["qualified_name"] == "x.rate_limit"
+    finally:
+        conn.close()
+
+
+def test_upsert_semantic_cache_inserts_and_replaces(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        upsert_semantic_cache(
+            conn, content_hash="a" * 64,
+            summary="Validates user credentials.",
+            role_tags=["auth", "validator"],
+            side_effects=["db_read"],
+            confidence=0.82,
+            generated_at=1000,
+            generator_model="ollama:qwen2.5:7b",
+        )
+        row = conn.execute(
+            "SELECT * FROM semantic_cache WHERE content_hash=?", ("a" * 64,)
+        ).fetchone()
+        assert row["summary"] == "Validates user credentials."
+        assert json.loads(row["role_tags"]) == ["auth", "validator"]
+        assert row["confidence"] == 0.82
+
+        upsert_semantic_cache(
+            conn, content_hash="a" * 64,
+            summary="A different summary.",
+            role_tags=["validator"],
+            side_effects=[],
+            confidence=0.5,
+            generated_at=2000,
+            generator_model="ollama:qwen2.5:7b",
+        )
+        row = conn.execute(
+            "SELECT * FROM semantic_cache WHERE content_hash=?", ("a" * 64,)
+        ).fetchone()
+        assert row["summary"] == "A different summary."
+        assert row["confidence"] == 0.5
+    finally:
+        conn.close()
+
+
+def test_enqueue_l2_adds_row(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        enqueue_l2(conn, content_hash="b" * 64, enqueued_at=100)
+        row = conn.execute(
+            "SELECT * FROM l2_queue WHERE content_hash=?", ("b" * 64,)
+        ).fetchone()
+        assert row["enqueued_at"] == 100
+        assert row["attempts"] == 0
+    finally:
+        conn.close()
+
+
+def test_enqueue_l2_idempotent(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        enqueue_l2(conn, content_hash="c" * 64, enqueued_at=100)
+        conn.execute(
+            "UPDATE l2_queue SET attempts=2 WHERE content_hash=?", ("c" * 64,)
+        )
+        conn.commit()
+        enqueue_l2(conn, content_hash="c" * 64, enqueued_at=200)
+        row = conn.execute(
+            "SELECT * FROM l2_queue WHERE content_hash=?", ("c" * 64,)
+        ).fetchone()
+        assert row["attempts"] == 2
+        assert row["enqueued_at"] == 100
+    finally:
+        conn.close()
+
+
+def test_dequeue_l2_returns_oldest_lowest_attempts(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        enqueue_l2(conn, content_hash="a" * 64, enqueued_at=100)
+        enqueue_l2(conn, content_hash="b" * 64, enqueued_at=50)
+        enqueue_l2(conn, content_hash="c" * 64, enqueued_at=200)
+        conn.execute(
+            "UPDATE l2_queue SET attempts=1 WHERE content_hash=?", ("a" * 64,)
+        )
+        conn.commit()
+        first = dequeue_l2(conn)
+        assert first == "b" * 64
+    finally:
+        conn.close()
+
+
+def test_dequeue_l2_empty_returns_none(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        assert dequeue_l2(conn) is None
+    finally:
+        conn.close()
+
+
+def test_mark_l2_failed_increments_attempts_and_records_error(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        enqueue_l2(conn, content_hash="d" * 64, enqueued_at=100)
+        mark_l2_failed(conn, content_hash="d" * 64, error="connection refused")
+        row = conn.execute(
+            "SELECT * FROM l2_queue WHERE content_hash=?", ("d" * 64,)
+        ).fetchone()
+        assert row["attempts"] == 1
+        assert row["last_error"] == "connection refused"
+    finally:
+        conn.close()
+
+
+def test_dequeue_l2_drops_after_too_many_attempts(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        enqueue_l2(conn, content_hash="e" * 64, enqueued_at=100)
+        for _ in range(5):
+            mark_l2_failed(conn, content_hash="e" * 64, error="boom")
+        from repolens.store.writes import L2_MAX_ATTEMPTS
+        assert L2_MAX_ATTEMPTS == 5
+        assert dequeue_l2(conn) is None
+    finally:
+        conn.close()
+
+
+def test_get_l2_pending_count(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        enqueue_l2(conn, content_hash="x" * 64, enqueued_at=1)
+        enqueue_l2(conn, content_hash="y" * 64, enqueued_at=2)
+        enqueue_l2(conn, content_hash="z" * 64, enqueued_at=3)
+        for _ in range(5):
+            mark_l2_failed(conn, content_hash="z" * 64, error="boom")
+        assert get_l2_pending_count(conn) == 2
     finally:
         conn.close()

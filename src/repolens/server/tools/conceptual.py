@@ -1,8 +1,8 @@
-"""`conceptual` — keyword-fuzzy symbol lookup via FTS5 over L1 fields.
+"""`conceptual` — keyword-fuzzy symbol lookup.
 
-In Plan 03 the FTS5 index is built from `symbols.name`, `qualified_name`,
-and `signature`. In Plan 04 we add a richer L2-summary-backed FTS5 table
-(`semantic_cache_fts`) and switch this tool to prefer it.
+Plan 04: queries L2 (`semantic_cache_fts` over LLM-generated summaries) AND L1
+(`symbols_fts` over name/qualified_name/signature). L2 hits are ranked higher
+because they reflect actual semantic content.
 """
 from __future__ import annotations
 
@@ -13,17 +13,7 @@ from repolens.server.types import SymbolRef
 
 
 def _to_fts_query(query: str) -> str:
-    """Translate a natural-language query to an FTS5 expression.
-
-    FTS5's default behavior treats multi-word queries as AND, which surprises
-    users who expect fuzzy keyword search ("drift detection" returning hits
-    that have either word). We split on whitespace and OR the tokens, so a
-    multi-word query becomes a permissive recall-first match. BM25 still
-    ranks results so symbols matching more tokens surface first.
-
-    Tokens are wrapped in double quotes to neutralize any FTS5 operators
-    that may appear in user input.
-    """
+    """Translate a natural-language query to an FTS5 expression (OR-joined tokens)."""
     tokens = [t for t in query.split() if t]
     if not tokens:
         return ""
@@ -40,29 +30,71 @@ def conceptual(
     role_tags: list[str] | None = None,
     limit: int = 10,
 ) -> list[SymbolRef]:
-    """Return symbols whose L1 text fields match `query` via FTS5 BM25 ranking.
-
-    Multi-word queries are OR-joined so any token can match; BM25 still
-    ranks symbols containing more matching tokens higher.
-    """
-    if role_tags:
-        # role_tags filter is L2-only; without it we return [] in Plan 03.
-        return []
-
+    """Return symbols matching `query`, preferring L2 summary hits over L1."""
     fts_query = _to_fts_query(query)
     if not fts_query:
         return []
 
-    rows = conn.execute(
+    l2_rows = conn.execute(
         """
-        SELECT s.*, f.path AS path, bm25(symbols_fts) AS rank
-        FROM symbols_fts
-        JOIN symbols s ON s.id = symbols_fts.rowid
+        SELECT s.*, f.path AS path, bm25(semantic_cache_fts) AS rank
+        FROM semantic_cache_fts
+        JOIN semantic_cache sc ON sc.rowid = semantic_cache_fts.rowid
+        JOIN symbols s ON s.content_hash = sc.content_hash
         JOIN files f ON f.id = s.file_id
-        WHERE symbols_fts MATCH ?
+        WHERE semantic_cache_fts MATCH ?
         ORDER BY rank
         LIMIT ?
         """,
         (fts_query, limit),
     ).fetchall()
-    return [_row_to_symbol_ref(r) for r in rows]
+
+    seen_ids: set[int] = {r["id"] for r in l2_rows}
+    results: list[SymbolRef] = [_row_to_symbol_ref(r) for r in l2_rows]
+
+    remaining = limit - len(results)
+    if remaining > 0:
+        l1_rows = conn.execute(
+            """
+            SELECT s.*, f.path AS path, bm25(symbols_fts) AS rank
+            FROM symbols_fts
+            JOIN symbols s ON s.id = symbols_fts.rowid
+            JOIN files f ON f.id = s.file_id
+            WHERE symbols_fts MATCH ?
+            ORDER BY rank
+            LIMIT ?
+            """,
+            (fts_query, remaining + len(seen_ids)),
+        ).fetchall()
+        for r in l1_rows:
+            if r["id"] in seen_ids:
+                continue
+            results.append(_row_to_symbol_ref(r))
+            seen_ids.add(r["id"])
+            if len(results) >= limit:
+                break
+
+    if role_tags:
+        if not results:
+            return []
+        ids = [r.qualified_name for r in results]
+        placeholders = ",".join("?" * len(ids))
+        tag_placeholders = ",".join("?" * len(role_tags))
+        keep_qnames = {
+            r["qualified_name"]
+            for r in conn.execute(
+                f"""
+                SELECT s.qualified_name FROM symbols s
+                JOIN semantic_cache sc ON sc.content_hash = s.content_hash
+                WHERE s.qualified_name IN ({placeholders})
+                  AND EXISTS (
+                    SELECT 1 FROM json_each(sc.role_tags)
+                    WHERE value IN ({tag_placeholders})
+                  )
+                """,
+                ids + role_tags,
+            ).fetchall()
+        }
+        results = [r for r in results if r.qualified_name in keep_qnames]
+
+    return results[:limit]
