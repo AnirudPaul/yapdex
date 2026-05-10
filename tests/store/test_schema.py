@@ -58,5 +58,16 @@ def test_commit_history_columns(memory_db: sqlite3.Connection):
     assert {"seq", "commit_hash", "indexed_at"}.issubset(cols)
 
 
-def test_schema_version_is_2():
-    assert SCHEMA_VERSION == 2
+def test_symbols_fts_table_exists(memory_db: sqlite3.Connection):
+    cur = memory_db.cursor()
+    for stmt in SCHEMA_STATEMENTS:
+        cur.executescript(stmt)
+    memory_db.commit()
+    rows = cur.execute(
+        "SELECT name FROM sqlite_master WHERE name = 'symbols_fts'"
+    ).fetchall()
+    assert rows, "symbols_fts virtual table not created"
+
+
+def test_schema_version_is_3():
+    assert SCHEMA_VERSION == 3

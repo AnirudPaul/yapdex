@@ -25,6 +25,20 @@ _MIGRATIONS: dict[int, list[str]] = {
         """,
         "CREATE INDEX IF NOT EXISTS idx_commit_history_hash ON commit_history(commit_hash);",
     ],
+    2: [
+        """
+        CREATE VIRTUAL TABLE IF NOT EXISTS symbols_fts USING fts5(
+            name,
+            qualified_name,
+            signature,
+            content='symbols',
+            content_rowid='id',
+            tokenize='porter'
+        );
+        """,
+        # Backfill: rebuild FTS index from existing symbols rows.
+        "INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild');",
+    ],
 }
 
 
