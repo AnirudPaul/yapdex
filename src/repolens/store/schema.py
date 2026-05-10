@@ -5,7 +5,7 @@ migration step in connection.py.
 """
 from __future__ import annotations
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA_STATEMENTS: list[str] = [
     """
@@ -88,5 +88,15 @@ SCHEMA_STATEMENTS: list[str] = [
     );
     """,
     "CREATE INDEX IF NOT EXISTS idx_commit_history_hash ON commit_history(commit_hash);",
+    """
+    CREATE VIRTUAL TABLE IF NOT EXISTS symbols_fts USING fts5(
+        name,
+        qualified_name,
+        signature,
+        content='symbols',
+        content_rowid='id',
+        tokenize='porter'
+    );
+    """,
     f"INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '{SCHEMA_VERSION}');",
 ]

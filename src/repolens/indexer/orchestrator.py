@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import multiprocessing as mp
 import os
+import time
 from pathlib import Path
 
 from repolens.indexer.pipeline import index_one_file
 from repolens.parsers.base import ParseResult
 from repolens.store.connection import open_store
 from repolens.store.writes import (
+    append_commit_history,
     insert_call,
     insert_file,
     insert_import,
@@ -107,6 +109,12 @@ def full_reindex(
                         byte_start=c.byte_start, byte_end=c.byte_end,
                     )
 
+            # Rebuild FTS index so symbol-text searches see the new rows.
+            conn.execute("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild')")
+
             set_meta(conn, "last_indexed_commit", commit_hash)
+            # Anchor this commit in the rolling window so changes_since can use
+            # it as a cursor immediately after a fresh init / --rebuild.
+            append_commit_history(conn, commit_hash=commit_hash, indexed_at=int(time.time()))
     finally:
         conn.close()

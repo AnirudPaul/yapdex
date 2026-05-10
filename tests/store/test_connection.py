@@ -89,6 +89,52 @@ def test_open_migrates_v1_to_v2(tmp_db_path: Path):
     raw.executescript("""
         CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         INSERT INTO meta(key, value) VALUES('schema_version', '1');
+        CREATE TABLE files (
+            id                   INTEGER PRIMARY KEY,
+            path                 TEXT UNIQUE NOT NULL,
+            language             TEXT NOT NULL,
+            last_modified_commit TEXT NOT NULL,
+            deleted              INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE symbols (
+            id              INTEGER PRIMARY KEY,
+            file_id         INTEGER NOT NULL REFERENCES files(id),
+            name            TEXT NOT NULL,
+            qualified_name  TEXT NOT NULL,
+            kind            TEXT NOT NULL,
+            signature       TEXT,
+            byte_start      INTEGER NOT NULL,
+            byte_end        INTEGER NOT NULL,
+            line_start      INTEGER NOT NULL,
+            line_end        INTEGER NOT NULL,
+            content_hash    TEXT NOT NULL,
+            commit_hash     TEXT NOT NULL,
+            is_public       INTEGER NOT NULL DEFAULT 1,
+            resolution      TEXT NOT NULL DEFAULT 'full'
+        );
+        CREATE TABLE calls (
+            id           INTEGER PRIMARY KEY,
+            caller_id    INTEGER NOT NULL REFERENCES symbols(id),
+            callee_id    INTEGER REFERENCES symbols(id),
+            callee_name  TEXT NOT NULL,
+            byte_start   INTEGER NOT NULL,
+            byte_end     INTEGER NOT NULL
+        );
+        CREATE TABLE imports (
+            id             INTEGER PRIMARY KEY,
+            file_id        INTEGER NOT NULL REFERENCES files(id),
+            module         TEXT NOT NULL,
+            imported_name  TEXT,
+            alias          TEXT
+        );
+        CREATE TABLE errors (
+            id           INTEGER PRIMARY KEY,
+            occurred_at  INTEGER NOT NULL,
+            file_path    TEXT,
+            error_type   TEXT NOT NULL,
+            message      TEXT NOT NULL,
+            traceback    TEXT
+        );
     """)
     raw.commit()
     raw.close()
@@ -97,6 +143,45 @@ def test_open_migrates_v1_to_v2(tmp_db_path: Path):
     try:
         rows = conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='commit_history'"
+        ).fetchall()
+        assert len(rows) == 1
+        v = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        assert int(v["value"]) == SCHEMA_VERSION
+    finally:
+        conn.close()
+
+
+def test_open_migrates_v2_to_v3(tmp_db_path: Path):
+    """A db at schema_version=2 should auto-migrate to 3 (adds symbols_fts)."""
+    import sqlite3
+    raw = sqlite3.connect(str(tmp_db_path))
+    raw.executescript("""
+        CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        INSERT INTO meta(key, value) VALUES('schema_version', '2');
+        CREATE TABLE symbols (
+            id INTEGER PRIMARY KEY,
+            file_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            qualified_name TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            signature TEXT,
+            byte_start INTEGER NOT NULL,
+            byte_end INTEGER NOT NULL,
+            line_start INTEGER NOT NULL,
+            line_end INTEGER NOT NULL,
+            content_hash TEXT NOT NULL,
+            commit_hash TEXT NOT NULL,
+            is_public INTEGER NOT NULL DEFAULT 1,
+            resolution TEXT NOT NULL DEFAULT 'full'
+        );
+    """)
+    raw.commit()
+    raw.close()
+
+    conn = open_store(tmp_db_path)
+    try:
+        rows = conn.execute(
+            "SELECT name FROM sqlite_master WHERE name='symbols_fts'"
         ).fetchall()
         assert len(rows) == 1
         v = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()

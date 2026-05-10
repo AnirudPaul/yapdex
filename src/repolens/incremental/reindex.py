@@ -283,6 +283,8 @@ def incremental_reindex(
                         byte_start=c.byte_start, byte_end=c.byte_end,
                     )
 
+            conn.execute("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild')")
+
             set_meta(conn, "last_indexed_commit", head)
             append_commit_history(conn, commit_hash=head, indexed_at=int(time.time()))
     finally:
