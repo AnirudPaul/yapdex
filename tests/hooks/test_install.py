@@ -63,3 +63,17 @@ def test_uninstall_removes_only_our_block(tmp_path: Path):
 def test_install_errors_on_non_git_dir(tmp_path: Path):
     with pytest.raises(RuntimeError):
         install_hooks(tmp_path)
+
+
+def test_install_uses_absolute_python_path(tmp_path: Path):
+    """The hook must reference an absolute Python path, not bare `python`.
+
+    Hooks run with whatever PATH git inherits; bare `python` may resolve to
+    a different interpreter (system Python on Windows is the common case)
+    where repolens isn't importable. The hook silently fails in that case
+    (`|| true`), which is exactly the bug Plan-02 dogfooding caught.
+    """
+    _git_init(tmp_path)
+    install_hooks(tmp_path, python_executable="/custom/path/to/python")
+    body = (tmp_path / ".git" / "hooks" / "post-commit").read_text()
+    assert '"/custom/path/to/python" -m repolens reindex' in body
