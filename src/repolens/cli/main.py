@@ -1,0 +1,21 @@
+"""click root group."""
+from __future__ import annotations
+
+import click
+
+from repolens import __version__
+
+
+@click.group(context_settings={"help_option_names": ["-h", "--help"]})
+@click.version_option(__version__, prog_name="repolens")
+def cli() -> None:
+    """repolens — local-first MCP code index."""
+
+
+from repolens.cli.doctor import register as _register_doctor  # noqa: E402
+from repolens.cli.init import register as _register_init  # noqa: E402
+from repolens.cli.version import register as _register_version  # noqa: E402
+
+_register_version(cli)
+_register_init(cli)
+_register_doctor(cli)
