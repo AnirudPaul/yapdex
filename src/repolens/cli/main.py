@@ -12,8 +12,10 @@ def cli() -> None:
     """repolens — local-first MCP code index."""
 
 
+from repolens.cli.doctor import register as _register_doctor  # noqa: E402
 from repolens.cli.init import register as _register_init  # noqa: E402
 from repolens.cli.version import register as _register_version  # noqa: E402
 
 _register_version(cli)
 _register_init(cli)
+_register_doctor(cli)
