@@ -1,0 +1,44 @@
+"""`repolens init` — build the L1 index."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import click
+
+from repolens.indexer.orchestrator import full_reindex
+from repolens.store.connection import open_store
+from repolens.util.git import head_commit_hash
+
+
+def register(group: click.Group) -> None:
+    @group.command()
+    @click.option("--repo", "repo", type=click.Path(exists=True, file_okay=False),
+                  default=".", show_default=True,
+                  help="Repository root (default: current directory).")
+    def init(repo: str) -> None:
+        """Build the initial L1 index for a Python repository."""
+        repo_path = Path(repo).resolve()
+        commit = head_commit_hash(repo_path)
+        if commit is None:
+            raise click.ClickException(
+                f"{repo_path} is not a git repository (or has no commits)."
+            )
+
+        db_path = repo_path / ".repolens" / "index.db"
+        click.echo(f"Indexing {repo_path} @ {commit[:12]}...")
+
+        t0 = time.monotonic()
+        full_reindex(repo_root=repo_path, db_path=db_path, commit_hash=commit)
+        elapsed = time.monotonic() - t0
+
+        conn = open_store(db_path)
+        try:
+            n_files = conn.execute("SELECT COUNT(*) FROM files").fetchone()[0]
+            n_symbols = conn.execute("SELECT COUNT(*) FROM symbols").fetchone()[0]
+            n_calls = conn.execute("SELECT COUNT(*) FROM calls").fetchone()[0]
+        finally:
+            conn.close()
+
+        click.echo(f"  {n_files} files indexed, {n_symbols} symbols, {n_calls} call edges")
+        click.echo(f"  done in {elapsed:.1f}s -> {db_path}")
