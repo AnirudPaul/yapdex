@@ -2,6 +2,8 @@ from pathlib import Path
 
 from repolens.store.connection import open_store
 from repolens.store.writes import (
+    append_commit_history,
+    delete_file_and_all_records,
     insert_call,
     insert_file,
     insert_import,
@@ -91,5 +93,83 @@ def test_set_meta_upserts(tmp_db_path: Path):
         set_meta(conn, "last_indexed_commit", "def")
         row = conn.execute("SELECT value FROM meta WHERE key='last_indexed_commit'").fetchone()
         assert row["value"] == "def"
+    finally:
+        conn.close()
+
+
+def test_delete_file_cascades_symbols_calls_imports(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        fid = insert_file(conn, path="x.py", language="python", commit_hash="a" * 40)
+        sid = insert_symbol(
+            conn, file_id=fid, name="foo", qualified_name="x.foo",
+            kind="function", signature=None, byte_start=0, byte_end=10,
+            line_start=1, line_end=1, content_hash="d" * 64, commit_hash="a" * 40,
+            is_public=True, resolution="full",
+        )
+        insert_call(
+            conn, caller_id=sid, callee_id=None, callee_name="bar",
+            byte_start=5, byte_end=8,
+        )
+        insert_import(conn, file_id=fid, module="os", imported_name="path", alias=None)
+
+        delete_file_and_all_records(conn, path="x.py")
+
+        assert conn.execute("SELECT COUNT(*) FROM files").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM symbols").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM calls").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM imports").fetchone()[0] == 0
+    finally:
+        conn.close()
+
+
+def test_delete_file_no_op_if_missing(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        delete_file_and_all_records(conn, path="ghost.py")  # Should not raise.
+    finally:
+        conn.close()
+
+
+def test_append_commit_history_records(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        append_commit_history(conn, commit_hash="a" * 40, indexed_at=1000)
+        append_commit_history(conn, commit_hash="b" * 40, indexed_at=1001)
+        rows = conn.execute(
+            "SELECT commit_hash, indexed_at FROM commit_history ORDER BY seq"
+        ).fetchall()
+        assert [r["commit_hash"] for r in rows] == ["a" * 40, "b" * 40]
+    finally:
+        conn.close()
+
+
+def test_append_commit_history_dedup(tmp_db_path: Path):
+    """Same commit_hash inserted twice keeps one row, updates indexed_at."""
+    conn = open_store(tmp_db_path)
+    try:
+        append_commit_history(conn, commit_hash="a" * 40, indexed_at=1000)
+        append_commit_history(conn, commit_hash="a" * 40, indexed_at=2000)
+        rows = conn.execute(
+            "SELECT * FROM commit_history WHERE commit_hash=?", ("a" * 40,)
+        ).fetchall()
+        assert len(rows) == 1
+        assert rows[0]["indexed_at"] == 2000
+    finally:
+        conn.close()
+
+
+def test_append_commit_history_caps_at_200(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        for i in range(210):
+            append_commit_history(conn, commit_hash=f"{i:040x}", indexed_at=i)
+        n = conn.execute("SELECT COUNT(*) FROM commit_history").fetchone()[0]
+        assert n == 200
+        # Oldest 10 evicted.
+        oldest = conn.execute(
+            "SELECT commit_hash FROM commit_history ORDER BY seq ASC LIMIT 1"
+        ).fetchone()
+        assert oldest["commit_hash"] == f"{10:040x}"
     finally:
         conn.close()
