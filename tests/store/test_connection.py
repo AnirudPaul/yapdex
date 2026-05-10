@@ -67,3 +67,17 @@ def test_row_factory_is_row(tmp_db_path: Path):
         assert conn.row_factory is sqlite3.Row
     finally:
         conn.close()
+
+
+def test_open_rejects_old_schema_version(tmp_db_path: Path):
+    """User downgraded repolens; on-disk schema is older than supported."""
+    conn = open_store(tmp_db_path)
+    conn.execute(
+        "UPDATE meta SET value=? WHERE key='schema_version'",
+        ("0",),  # any value < SCHEMA_VERSION triggers the rejection branch
+    )
+    conn.commit()
+    conn.close()
+
+    with pytest.raises(SchemaTooNewError):
+        open_store(tmp_db_path)

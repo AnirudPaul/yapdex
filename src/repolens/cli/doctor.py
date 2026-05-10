@@ -5,7 +5,7 @@ from pathlib import Path
 
 import click
 
-from repolens.store.connection import open_store
+from repolens.store.connection import SchemaTooNewError, open_store
 
 
 def register(group: click.Group) -> None:
@@ -20,7 +20,10 @@ def register(group: click.Group) -> None:
             raise click.ClickException(
                 f"no index at {db_path} — run 'repolens init' first."
             )
-        conn = open_store(db_path)
+        try:
+            conn = open_store(db_path)
+        except SchemaTooNewError as e:
+            raise click.ClickException(str(e)) from e
         try:
             schema_version = conn.execute(
                 "SELECT value FROM meta WHERE key='schema_version'"

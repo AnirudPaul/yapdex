@@ -29,7 +29,7 @@ def _load_ignore_spec(repo: Path) -> pathspec.PathSpec:
         f = repo / fname
         if f.exists():
             patterns.extend(f.read_text(encoding="utf-8", errors="replace").splitlines())
-    return pathspec.PathSpec.from_lines("gitwildmatch", patterns)
+    return pathspec.PathSpec.from_lines("gitignore", patterns)
 
 
 def walk_repo(repo: Path) -> Iterator[tuple[Path, str]]:

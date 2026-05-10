@@ -7,7 +7,7 @@ from pathlib import Path
 import click
 
 from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
+from repolens.store.connection import SchemaTooNewError, open_store
 from repolens.util.git import head_commit_hash
 
 
@@ -32,7 +32,10 @@ def register(group: click.Group) -> None:
         full_reindex(repo_root=repo_path, db_path=db_path, commit_hash=commit)
         elapsed = time.monotonic() - t0
 
-        conn = open_store(db_path)
+        try:
+            conn = open_store(db_path)
+        except SchemaTooNewError as e:
+            raise click.ClickException(str(e)) from e
         try:
             n_files = conn.execute("SELECT COUNT(*) FROM files").fetchone()[0]
             n_symbols = conn.execute("SELECT COUNT(*) FROM symbols").fetchone()[0]
