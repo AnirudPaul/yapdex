@@ -107,6 +107,9 @@ def full_reindex(
                         byte_start=c.byte_start, byte_end=c.byte_end,
                     )
 
+            # Rebuild FTS index so symbol-text searches see the new rows.
+            conn.execute("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild')")
+
             set_meta(conn, "last_indexed_commit", commit_hash)
     finally:
         conn.close()

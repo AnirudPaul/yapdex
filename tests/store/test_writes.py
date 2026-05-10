@@ -173,3 +173,27 @@ def test_append_commit_history_caps_at_200(tmp_db_path: Path):
         assert oldest["commit_hash"] == f"{10:040x}"
     finally:
         conn.close()
+
+
+def test_inserted_symbol_is_searchable_via_fts(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        fid = insert_file(conn, path="x.py", language="python", commit_hash="a" * 40)
+        insert_symbol(
+            conn, file_id=fid, name="rate_limit", qualified_name="x.rate_limit",
+            kind="function", signature="def rate_limit(req) -> bool",
+            byte_start=0, byte_end=10, line_start=1, line_end=1,
+            content_hash="d" * 64, commit_hash="a" * 40,
+            is_public=True, resolution="full",
+        )
+        # Rebuild FTS so the row is searchable.
+        conn.execute("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild')")
+        rows = conn.execute(
+            "SELECT qualified_name FROM symbols WHERE id IN ("
+            "  SELECT rowid FROM symbols_fts WHERE symbols_fts MATCH 'rate'"
+            ")"
+        ).fetchall()
+        assert len(rows) == 1
+        assert rows[0]["qualified_name"] == "x.rate_limit"
+    finally:
+        conn.close()
