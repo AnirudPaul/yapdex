@@ -55,6 +55,32 @@ class OllamaClient:
             raise OllamaError(f"missing 'response' field in {payload!r}")
         return response
 
+    def chat(self, messages: list[dict]) -> dict:
+        """Call /api/chat for multi-turn conversations.
+
+        Returns the parsed response dict, which includes:
+            - "message": {"role": str, "content": str}
+            - "prompt_eval_count": int   (tokens of the input)
+            - "eval_count": int          (tokens generated)
+        """
+        try:
+            r = self._client.post(
+                "/api/chat",
+                json={
+                    "model": self._model,
+                    "messages": messages,
+                    "stream": False,
+                },
+            )
+        except Exception as e:
+            raise OllamaError(f"chat http error: {e}") from e
+        if r.status_code >= 400:
+            raise OllamaError(f"HTTP {r.status_code}: {r.text[:200]}")
+        try:
+            return r.json()
+        except Exception as e:
+            raise OllamaError(f"non-json response: {e}") from e
+
     def is_available(self) -> bool:
         """Return True if Ollama is reachable AND has the configured model loaded."""
         try:

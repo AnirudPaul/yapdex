@@ -1,0 +1,107 @@
+from unittest.mock import MagicMock
+
+import pytest  # noqa: F401
+
+from repolens.bench.agent import (
+    AgentResult,
+    AgentTool,
+    run_agent,
+)
+
+
+def _mock_client(responses: list[str]):
+    """Build a mocked OllamaClient.chat() that yields the given responses in order."""
+    client = MagicMock()
+    seen = {"i": 0}
+
+    def chat(messages):
+        i = seen["i"]
+        seen["i"] += 1
+        return {
+            "message": {"content": responses[i]},
+            "prompt_eval_count": 100,
+            "eval_count": 20,
+        }
+    client.chat.side_effect = chat
+    return client
+
+
+def test_run_agent_answers_directly_no_tools():
+    client = _mock_client(["ANSWER: it's 42"])
+    res = run_agent(
+        client, model="qwen2.5:7b",
+        question="What is the answer?",
+        tools=[],
+        max_turns=5,
+    )
+    assert isinstance(res, AgentResult)
+    assert res.response == "it's 42"
+    assert res.tool_calls == 0
+    assert res.tokens_in == 100
+    assert res.tokens_out == 20
+    assert res.timeout is False
+
+
+def test_run_agent_uses_one_tool_then_answers():
+    tool = AgentTool(
+        name="grep",
+        description="Search for a string in files.",
+        run=lambda args: f"found in main.py: {args['pattern']}",
+    )
+    client = _mock_client([
+        'TOOL: grep {"pattern": "foo"}',
+        "ANSWER: foo is in main.py",
+    ])
+    res = run_agent(
+        client, model="qwen2.5:7b",
+        question="Where is foo?",
+        tools=[tool],
+        max_turns=5,
+    )
+    assert res.response == "foo is in main.py"
+    assert res.tool_calls == 1
+    assert res.tokens_in == 200
+    assert res.tokens_out == 40
+
+
+def test_run_agent_handles_unknown_tool_name():
+    tool = AgentTool(name="grep", description="X", run=lambda args: "ok")
+    client = _mock_client([
+        'TOOL: nonexistent {}',
+        "ANSWER: i couldn't",
+    ])
+    res = run_agent(
+        client, model="qwen2.5:7b",
+        question="?", tools=[tool], max_turns=5,
+    )
+    assert res.tool_calls == 0
+    assert "couldn't" in res.response.lower()
+
+
+def test_run_agent_handles_malformed_tool_args():
+    tool = AgentTool(name="grep", description="X", run=lambda args: "ok")
+    client = _mock_client([
+        'TOOL: grep not-json',
+        "ANSWER: done",
+    ])
+    res = run_agent(
+        client, model="qwen2.5:7b",
+        question="?", tools=[tool], max_turns=5,
+    )
+    assert res.tool_calls == 0
+
+
+def test_run_agent_times_out():
+    """If the LLM loops without ANSWER, we cap at max_turns and mark timeout."""
+    tool = AgentTool(name="grep", description="X", run=lambda args: "ok")
+    client = _mock_client([
+        'TOOL: grep {"pattern": "x"}',
+        'TOOL: grep {"pattern": "y"}',
+        'TOOL: grep {"pattern": "z"}',
+    ])
+    res = run_agent(
+        client, model="qwen2.5:7b",
+        question="?", tools=[tool], max_turns=3,
+    )
+    assert res.timeout is True
+    assert res.tool_calls == 3

@@ -87,3 +87,24 @@ def test_is_available_false_when_model_missing():
         transport=_mock_transport(handler),
     )
     assert client.is_available() is False
+
+
+def test_chat_returns_response_and_token_counts():
+    import httpx
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        assert req.url.path == "/api/chat"
+        return httpx.Response(200, json={
+            "message": {"role": "assistant", "content": "hello back"},
+            "prompt_eval_count": 7,
+            "eval_count": 3,
+        })
+
+    client = OllamaClient(
+        base_url="http://localhost:11434", model="qwen2.5:7b",
+        transport=httpx.MockTransport(handler),
+    )
+    out = client.chat(messages=[{"role": "user", "content": "hi"}])
+    assert out["message"]["content"] == "hello back"
+    assert out["prompt_eval_count"] == 7
+    assert out["eval_count"] == 3
