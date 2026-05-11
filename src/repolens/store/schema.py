@@ -5,7 +5,7 @@ migration step in connection.py.
 """
 from __future__ import annotations
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA_STATEMENTS: list[str] = [
     """
@@ -126,5 +126,29 @@ SCHEMA_STATEMENTS: list[str] = [
     );
     """,
     "CREATE INDEX IF NOT EXISTS idx_l2_queue_attempts ON l2_queue(attempts, enqueued_at);",
+    """
+    CREATE TABLE IF NOT EXISTS symbol_snapshots (
+        commit_hash    TEXT NOT NULL,
+        qualified_name TEXT NOT NULL,
+        content_hash   TEXT NOT NULL,
+        signature      TEXT,
+        file_path      TEXT NOT NULL,
+        kind           TEXT NOT NULL,
+        is_public      INTEGER NOT NULL,
+        PRIMARY KEY (commit_hash, qualified_name)
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_snap_commit ON symbol_snapshots(commit_hash);",
+    "CREATE INDEX IF NOT EXISTS idx_snap_qname ON symbol_snapshots(qualified_name);",
+    "CREATE INDEX IF NOT EXISTS idx_snap_content_hash ON symbol_snapshots(content_hash);",
+    """
+    CREATE TABLE IF NOT EXISTS call_snapshots (
+        commit_hash   TEXT NOT NULL,
+        caller_qname  TEXT NOT NULL,
+        callee_qname  TEXT NOT NULL,
+        PRIMARY KEY (commit_hash, caller_qname, callee_qname)
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_callsnap_commit ON call_snapshots(commit_hash);",
     f"INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '{SCHEMA_VERSION}');",
 ]
