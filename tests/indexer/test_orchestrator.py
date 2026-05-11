@@ -53,3 +53,32 @@ def test_meta_last_indexed_commit_is_set(tiny_repo_path: Path, tmp_db_path: Path
         assert v["value"] == "abc" + "0" * 37
     finally:
         conn.close()
+
+
+def test_full_reindex_writes_snapshots(tiny_repo_path: Path, tmp_db_path: Path):
+    """full_reindex must capture the just-indexed state into snapshot tables."""
+    full_reindex(
+        repo_root=tiny_repo_path, db_path=tmp_db_path, commit_hash="b" + "0" * 39,
+    )
+    conn = open_store(tmp_db_path)
+    try:
+        n_sym = conn.execute(
+            "SELECT COUNT(*) FROM symbol_snapshots WHERE commit_hash=?",
+            ("b" + "0" * 39,),
+        ).fetchone()[0]
+        assert n_sym > 0, "no symbol snapshots written"
+        row = conn.execute(
+            "SELECT * FROM symbol_snapshots WHERE commit_hash=? AND qualified_name=?",
+            ("b" + "0" * 39, "main.login_view"),
+        ).fetchone()
+        assert row is not None
+        assert row["file_path"] == "main.py"
+        call_rows = conn.execute(
+            "SELECT * FROM call_snapshots WHERE commit_hash=? AND caller_qname=?",
+            ("b" + "0" * 39, "main.login_view"),
+        ).fetchall()
+        assert any(
+            (r["callee_qname"] or "").endswith("authenticate") for r in call_rows
+        )
+    finally:
+        conn.close()
