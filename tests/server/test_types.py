@@ -2,10 +2,13 @@ from repolens.server.types import (
     CallSite,
     ChangesDelta,
     CursorUnknown,
+    EdgeChange,
     Provenance,
     RepoOverview,
+    SignatureChange,
     SymbolDetail,
     SymbolRef,
+    SymbolRename,
 )
 
 
@@ -107,3 +110,44 @@ def test_callsite_shape():
         line=5, byte_start=42, byte_end=58,
     )
     assert cs.callee_name == "authenticate"
+
+
+def test_symbol_rename_shape():
+    sr = SymbolRename(
+        from_qualified_name="pkg.auth.validate",
+        to_qualified_name="pkg.auth.check_credentials",
+        content_hash="x" * 64,
+    )
+    assert sr.from_qualified_name == "pkg.auth.validate"
+    assert sr.to_qualified_name == "pkg.auth.check_credentials"
+
+
+def test_signature_change_shape():
+    sc = SignatureChange(
+        qualified_name="pkg.x.foo",
+        from_signature="def foo(a)",
+        to_signature="def foo(a, b)",
+    )
+    assert sc.qualified_name == "pkg.x.foo"
+
+
+def test_edge_change_shape():
+    ec = EdgeChange(
+        caller_qualified_name="m.f",
+        callee_qualified_name="m.g",
+    )
+    assert ec.caller_qualified_name == "m.f"
+    assert ec.callee_qualified_name == "m.g"
+
+
+def test_changes_delta_rich_fields_default_to_empty():
+    cd = ChangesDelta(
+        from_commit="a" * 40, to_commit="b" * 40,
+        added_files=[], modified_files=[], deleted_files=[],
+        added_symbols=[],
+    )
+    assert cd.renames == []
+    assert cd.signature_changes == []
+    assert cd.added_edges == []
+    assert cd.removed_edges == []
+    assert cd.removed_symbols == []
