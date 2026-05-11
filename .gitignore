@@ -47,3 +47,6 @@ htmlcov/
 
 # Benchmark results that should NOT be committed (raw runs)
 benchmarks/runs/
+
+# Plan-06 benchmark: external repos are cloned by setup_repos.py.
+benchmarks/repos/
