@@ -2,7 +2,7 @@
 
 Local-first MCP server that gives AI agents a token-efficient semantic codebase index.
 
-**Status:** Plan 04 (L2 lazy semantic cache) complete. See [docs/plans](docs/plans).
+**Status:** Plan 05 (structural delta computer) complete. See [docs/plans](docs/plans).
 
 ## Try it (developer install)
 
@@ -24,17 +24,29 @@ python -m repolens warm        # (optional) eagerly enqueue all symbols for L2 g
 ```
 
 If [Ollama](https://ollama.ai/) is running locally with the configured model
-(default `qwen2.5:7b`), `repolens serve` starts a background worker that
-populates L2 summaries on demand. Tools that use L2 (`compositional`'s
-`role_tags`, `conceptual`'s summary search, `drill@level=2`,
-`repo_overview`'s `framework_signals`) become richer as the cache fills.
+(default `qwen2.5:7b`), `repolens serve` populates L2 summaries on demand.
+Without Ollama, the L2-dependent tools degrade gracefully.
 
-Without Ollama, `repolens serve` prints a warning to stderr and runs without
-L2; the same tools fall back to structural-only behavior.
+### Rich `changes_since` deltas
 
-Override the Ollama endpoint or model via env vars:
-- `REPOLENS_OLLAMA_URL` (default `http://localhost:11434`)
-- `REPOLENS_OLLAMA_MODEL` (default `qwen2.5:7b`)
+When you ask the AI "what changed since commit X?", `changes_since` returns
+**structural deltas**, not text diffs: added/removed symbols, signature
+changes, added/removed call edges, and renames via content-hash matching
+(detects moves and refactors that preserve function bodies). The rolling
+window covers the last 200 reindexed commits; older cursors fall back to
+file-level diffs with a `CursorUnknown` signal.
+
+**v1 rename detection caveat:** content_hash is computed over the whole
+function body including the `def` line, so a pure in-place rename like
+`def foo()` → `def bar()` changes the content_hash and surfaces as
+`[- foo, + bar]` rather than as a rename. Refactors that move functions
+between files without changing their bodies ARE detected. True in-place
+rename detection is a v2 fix (needs a separate body-only hash).
+
+If you're upgrading from a Plan-04-or-earlier database, run
+`python -m repolens reindex --rebuild` once to populate snapshots for the
+current HEAD. Without this, the rich delta is only available between commits
+both indexed after the upgrade.
 
 ## Hook up to Claude Desktop / Claude Code
 
@@ -50,8 +62,7 @@ Override the Ollama endpoint or model via env vars:
 ```
 
 Seven tools: `pinpoint`, `callers`, `compositional`, `conceptual`,
-`changes_since`, `drill`, `repo_overview`. See
-[the spec](docs/specs/2026-05-10-repolens-design.md) §3 for argument shapes.
+`changes_since`, `drill`, `repo_overview`.
 
 ## Roadmap
 
@@ -61,11 +72,9 @@ Seven tools: `pinpoint`, `callers`, `compositional`, `conceptual`,
 | 02 — Incremental reindex + git hooks | done | diff-driven updates, post-commit hooks |
 | 03 — MCP server + 7 tools | done | AI consumption surface (FastMCP stdio) |
 | 04 — L2 lazy semantic cache | done | Ollama-backed summaries, lazy generation |
-| 05 — Structural delta computer | upcoming | rich `changes_since` (renames + signature changes) |
+| 05 — Structural delta computer | done | rich `changes_since` (signature changes + edges + content-hash renames) |
 | 06 — `repolens-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
 | 07 — Polish + docs + demo | upcoming | publish + market |
-
-(L3 embeddings: deferred to post-v1; FTS5 over L2 summaries handles `conceptual` queries today.)
 
 ## License
 
