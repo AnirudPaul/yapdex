@@ -98,6 +98,42 @@ def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
 COMMIT_HISTORY_CAP: int = 200
 
 
+def write_symbol_snapshots(conn: sqlite3.Connection, *, commit_hash: str) -> None:
+    """Capture the current `symbols` table as a snapshot under `commit_hash`.
+
+    Idempotent — re-running for the same commit replaces existing rows.
+    """
+    conn.execute("DELETE FROM symbol_snapshots WHERE commit_hash = ?", (commit_hash,))
+    conn.execute(
+        """
+        INSERT INTO symbol_snapshots
+            (commit_hash, qualified_name, content_hash, signature,
+             file_path, kind, is_public)
+        SELECT ?, s.qualified_name, s.content_hash, s.signature,
+               f.path, s.kind, s.is_public
+        FROM symbols s
+        JOIN files f ON f.id = s.file_id
+        """,
+        (commit_hash,),
+    )
+
+
+def write_call_snapshots(conn: sqlite3.Connection, *, commit_hash: str) -> None:
+    """Capture the current `calls` table (resolved edges only) under `commit_hash`."""
+    conn.execute("DELETE FROM call_snapshots WHERE commit_hash = ?", (commit_hash,))
+    conn.execute(
+        """
+        INSERT INTO call_snapshots (commit_hash, caller_qname, callee_qname)
+        SELECT DISTINCT ?, caller.qualified_name, callee.qualified_name
+        FROM calls c
+        JOIN symbols caller ON caller.id = c.caller_id
+        JOIN symbols callee ON callee.id = c.callee_id
+        WHERE c.callee_id IS NOT NULL
+        """,
+        (commit_hash,),
+    )
+
+
 def delete_file_and_all_records(conn: sqlite3.Connection, *, path: str) -> None:
     """Delete the row for `path` from `files` plus all dependent symbols/calls/imports.
 
@@ -140,6 +176,9 @@ def append_commit_history(
 
     - If `commit_hash` already exists, updates `indexed_at` in place.
     - Caps the table at COMMIT_HISTORY_CAP rows (oldest evicted by `seq`).
+    - When rows are evicted, the matching `symbol_snapshots` and
+      `call_snapshots` rows for those commits are also removed so storage
+      doesn't grow unbounded.
     """
     conn.execute(
         "INSERT INTO commit_history (commit_hash, indexed_at) VALUES (?, ?) "
@@ -150,6 +189,14 @@ def append_commit_history(
         "SELECT COUNT(*) FROM commit_history"
     ).fetchone()[0] - COMMIT_HISTORY_CAP
     if excess > 0:
+        evicted_rows = conn.execute(
+            "SELECT commit_hash FROM commit_history ORDER BY seq ASC LIMIT ?",
+            (excess,),
+        ).fetchall()
+        evicted = [r["commit_hash"] for r in evicted_rows]
+        for ch in evicted:
+            conn.execute("DELETE FROM symbol_snapshots WHERE commit_hash = ?", (ch,))
+            conn.execute("DELETE FROM call_snapshots WHERE commit_hash = ?", (ch,))
         conn.execute(
             "DELETE FROM commit_history WHERE seq IN ("
             "  SELECT seq FROM commit_history ORDER BY seq ASC LIMIT ?"

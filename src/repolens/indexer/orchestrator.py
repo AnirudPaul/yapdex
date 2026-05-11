@@ -16,6 +16,8 @@ from repolens.store.writes import (
     insert_import,
     insert_symbol,
     set_meta,
+    write_call_snapshots,
+    write_symbol_snapshots,
 )
 from repolens.walker.walker import walk_repo
 
@@ -113,6 +115,9 @@ def full_reindex(
             conn.execute("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild')")
 
             set_meta(conn, "last_indexed_commit", commit_hash)
+            # Capture this commit's symbol + call state for future delta queries.
+            write_symbol_snapshots(conn, commit_hash=commit_hash)
+            write_call_snapshots(conn, commit_hash=commit_hash)
             # Anchor this commit in the rolling window so changes_since can use
             # it as a cursor immediately after a fresh init / --rebuild.
             append_commit_history(conn, commit_hash=commit_hash, indexed_at=int(time.time()))

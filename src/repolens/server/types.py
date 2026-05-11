@@ -75,12 +75,42 @@ class CursorUnknown(BaseModel):
     fallback: RepoOverview
 
 
+class SymbolRename(BaseModel):
+    model_config = _FROZEN
+    from_qualified_name: str
+    to_qualified_name: str
+    content_hash: str
+
+
+class SignatureChange(BaseModel):
+    model_config = _FROZEN
+    qualified_name: str
+    from_signature: str | None
+    to_signature: str | None
+
+
+class EdgeChange(BaseModel):
+    model_config = _FROZEN
+    caller_qualified_name: str
+    callee_qualified_name: str
+
+
 class ChangesDelta(BaseModel):
     model_config = _FROZEN
     kind: Literal["changes"] = "changes"
     from_commit: str
     to_commit: str
-    added_files: list[str]
-    modified_files: list[str]
-    deleted_files: list[str]
-    added_symbols: list[SymbolRef]
+
+    # File-level (Plan-03 fallback path; also populated in rich path).
+    added_files: list[str] = []
+    modified_files: list[str] = []
+    deleted_files: list[str] = []
+    added_symbols: list[SymbolRef] = []
+
+    # Rich structural delta (Plan-05 — populated when both endpoints are in
+    # snapshots; empty lists in the file-level fallback path).
+    removed_symbols: list[SymbolRef] = []
+    renames: list[SymbolRename] = []
+    signature_changes: list[SignatureChange] = []
+    added_edges: list[EdgeChange] = []
+    removed_edges: list[EdgeChange] = []

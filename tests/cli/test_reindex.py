@@ -46,3 +46,23 @@ def test_reindex_errors_on_non_git(tmp_path: Path):
     res = runner.invoke(cli, ["reindex", "--repo", str(tmp_path)])
     assert res.exit_code != 0
     assert "git" in res.output.lower()
+
+
+def test_reindex_rebuild_populates_snapshots(git_python_repo: Callable[[], Path]):
+    """After --rebuild, both symbol and call snapshots exist for the current HEAD."""
+    repo = git_python_repo()
+    runner = CliRunner()
+    runner.invoke(cli, ["init", "--repo", str(repo), "--no-hooks"])
+    res = runner.invoke(cli, ["reindex", "--repo", str(repo), "--rebuild"])
+    assert res.exit_code == 0
+    from repolens.store.connection import open_store
+    from repolens.util.git import head_commit_hash
+    conn = open_store(repo / ".repolens" / "index.db")
+    try:
+        head = head_commit_hash(repo)
+        n_sym = conn.execute(
+            "SELECT COUNT(*) FROM symbol_snapshots WHERE commit_hash = ?", (head,)
+        ).fetchone()[0]
+        assert n_sym > 0
+    finally:
+        conn.close()

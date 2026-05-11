@@ -69,8 +69,30 @@ def test_symbols_fts_table_exists(memory_db: sqlite3.Connection):
     assert rows, "symbols_fts virtual table not created"
 
 
-def test_schema_version_is_4():
-    assert SCHEMA_VERSION == 4
+def test_symbol_snapshots_table_exists(memory_db: sqlite3.Connection):
+    cur = memory_db.cursor()
+    for stmt in SCHEMA_STATEMENTS:
+        cur.executescript(stmt)
+    memory_db.commit()
+    rows = cur.execute(
+        "SELECT name FROM sqlite_master WHERE name='symbol_snapshots'"
+    ).fetchall()
+    assert rows
+
+
+def test_call_snapshots_table_exists(memory_db: sqlite3.Connection):
+    cur = memory_db.cursor()
+    for stmt in SCHEMA_STATEMENTS:
+        cur.executescript(stmt)
+    memory_db.commit()
+    rows = cur.execute(
+        "SELECT name FROM sqlite_master WHERE name='call_snapshots'"
+    ).fetchall()
+    assert rows
+
+
+def test_schema_version_is_5():
+    assert SCHEMA_VERSION == 5
 
 
 def test_semantic_cache_table_exists(memory_db: sqlite3.Connection):

@@ -15,6 +15,8 @@ from repolens.store.writes import (
     mark_l2_failed,
     set_meta,
     upsert_semantic_cache,
+    write_call_snapshots,
+    write_symbol_snapshots,
 )
 
 
@@ -333,5 +335,124 @@ def test_get_l2_pending_count(tmp_db_path: Path):
         for _ in range(5):
             mark_l2_failed(conn, content_hash="z" * 64, error="boom")
         assert get_l2_pending_count(conn) == 2
+    finally:
+        conn.close()
+
+
+def test_write_symbol_snapshots_captures_current_symbols(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        fid = insert_file(conn, path="x.py", language="python", commit_hash="a" * 40)
+        insert_symbol(
+            conn, file_id=fid, name="foo", qualified_name="x.foo",
+            kind="function", signature="def foo()",
+            byte_start=0, byte_end=10, line_start=1, line_end=1,
+            content_hash="c" * 64, commit_hash="a" * 40,
+            is_public=True, resolution="full",
+        )
+        write_symbol_snapshots(conn, commit_hash="a" * 40)
+
+        row = conn.execute(
+            "SELECT * FROM symbol_snapshots WHERE commit_hash=? AND qualified_name=?",
+            ("a" * 40, "x.foo"),
+        ).fetchone()
+        assert row is not None
+        assert row["content_hash"] == "c" * 64
+        assert row["signature"] == "def foo()"
+        assert row["file_path"] == "x.py"
+        assert row["kind"] == "function"
+        assert row["is_public"] == 1
+    finally:
+        conn.close()
+
+
+def test_write_symbol_snapshots_is_idempotent(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        fid = insert_file(conn, path="x.py", language="python", commit_hash="a" * 40)
+        insert_symbol(
+            conn, file_id=fid, name="foo", qualified_name="x.foo",
+            kind="function", signature=None,
+            byte_start=0, byte_end=10, line_start=1, line_end=1,
+            content_hash="c" * 64, commit_hash="a" * 40,
+            is_public=True, resolution="full",
+        )
+        write_symbol_snapshots(conn, commit_hash="a" * 40)
+        write_symbol_snapshots(conn, commit_hash="a" * 40)
+        n = conn.execute(
+            "SELECT COUNT(*) FROM symbol_snapshots WHERE commit_hash=?", ("a" * 40,)
+        ).fetchone()[0]
+        assert n == 1
+    finally:
+        conn.close()
+
+
+def test_write_call_snapshots_captures_resolved_calls_only(tmp_db_path: Path):
+    conn = open_store(tmp_db_path)
+    try:
+        fid = insert_file(conn, path="x.py", language="python", commit_hash="a" * 40)
+        sid_a = insert_symbol(
+            conn, file_id=fid, name="a", qualified_name="x.a",
+            kind="function", signature=None,
+            byte_start=0, byte_end=10, line_start=1, line_end=1,
+            content_hash="aa" * 32, commit_hash="a" * 40,
+            is_public=True, resolution="full",
+        )
+        sid_b = insert_symbol(
+            conn, file_id=fid, name="b", qualified_name="x.b",
+            kind="function", signature=None,
+            byte_start=10, byte_end=20, line_start=2, line_end=2,
+            content_hash="bb" * 32, commit_hash="a" * 40,
+            is_public=True, resolution="full",
+        )
+        insert_call(conn, caller_id=sid_a, callee_id=sid_b, callee_name="b",
+                    byte_start=5, byte_end=8)
+        insert_call(conn, caller_id=sid_a, callee_id=None,
+                    callee_name="external_thing", byte_start=6, byte_end=9)
+
+        write_call_snapshots(conn, commit_hash="a" * 40)
+
+        rows = conn.execute(
+            "SELECT caller_qname, callee_qname FROM call_snapshots WHERE commit_hash=?",
+            ("a" * 40,),
+        ).fetchall()
+        pairs = {(r["caller_qname"], r["callee_qname"]) for r in rows}
+        assert ("x.a", "x.b") in pairs
+        assert len(pairs) == 1
+    finally:
+        conn.close()
+
+
+def test_append_commit_history_cascades_snapshot_eviction(tmp_db_path: Path):
+    """When commit_history evicts a row, that commit's snapshots must go too."""
+    conn = open_store(tmp_db_path)
+    try:
+        for i in range(5):
+            ch = f"{i:040x}"
+            conn.execute(
+                "INSERT INTO symbol_snapshots(commit_hash, qualified_name, content_hash, "
+                "signature, file_path, kind, is_public) VALUES (?, 'q', 'h', NULL, 'p', 'function', 1)",
+                (ch,),
+            )
+            conn.execute(
+                "INSERT INTO call_snapshots(commit_hash, caller_qname, callee_qname) "
+                "VALUES (?, 'x.a', 'x.b')",
+                (ch,),
+            )
+            append_commit_history(conn, commit_hash=ch, indexed_at=i)
+        from repolens.store.writes import COMMIT_HISTORY_CAP
+        for i in range(5, COMMIT_HISTORY_CAP + 3):
+            ch = f"{i:040x}"
+            append_commit_history(conn, commit_hash=ch, indexed_at=i)
+        for i in range(3):
+            ch = f"{i:040x}"
+            sym = conn.execute(
+                "SELECT 1 FROM symbol_snapshots WHERE commit_hash=?", (ch,)
+            ).fetchone()
+            calls = conn.execute(
+                "SELECT 1 FROM call_snapshots WHERE commit_hash=?", (ch,)
+            ).fetchone()
+            assert sym is None, f"symbol_snapshots for {ch} not evicted"
+            assert calls is None, f"call_snapshots for {ch} not evicted"
     finally:
         conn.close()

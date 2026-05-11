@@ -20,10 +20,18 @@ from repolens.store.writes import (
     insert_import,
     insert_symbol,
     set_meta,
+    write_call_snapshots,
+    write_symbol_snapshots,
 )
 from repolens.util.git import head_commit_hash
 from repolens.util.hashing import content_hash
 from repolens.walker.walker import EXTENSION_TO_LANGUAGE
+
+
+def _capture_snapshot(conn: sqlite3.Connection, *, commit_hash: str) -> None:
+    """Write symbol + call snapshots for `commit_hash`. Idempotent."""
+    write_symbol_snapshots(conn, commit_hash=commit_hash)
+    write_call_snapshots(conn, commit_hash=commit_hash)
 
 
 @dataclass
@@ -130,6 +138,7 @@ def _do_full_rebuild(
     conn = open_store(db_path)
     try:
         with conn:
+            _capture_snapshot(conn, commit_hash=head)
             append_commit_history(conn, commit_hash=head, indexed_at=int(time.time()))
     finally:
         conn.close()
@@ -199,6 +208,7 @@ def incremental_reindex(
         conn = open_store(db_path)
         try:
             with conn:
+                _capture_snapshot(conn, commit_hash=head)
                 append_commit_history(conn, commit_hash=head, indexed_at=int(time.time()))
         finally:
             conn.close()
@@ -286,6 +296,7 @@ def incremental_reindex(
             conn.execute("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild')")
 
             set_meta(conn, "last_indexed_commit", head)
+            _capture_snapshot(conn, commit_hash=head)
             append_commit_history(conn, commit_hash=head, indexed_at=int(time.time()))
     finally:
         conn.close()

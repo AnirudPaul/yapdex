@@ -114,3 +114,26 @@ def test_incremental_no_op_when_already_at_head(git_python_repo: Callable[[], Pa
     assert res.full_rebuild is False
     assert res.reindexed_files == set()
     assert res.deleted_files == set()
+
+
+def test_incremental_reindex_writes_snapshots(git_python_repo: Callable[[], Path]):
+    repo = git_python_repo()
+    db = _full_reindex(repo)
+
+    (repo / "pkg" / "auth.py").write_text(
+        (repo / "pkg" / "auth.py").read_text()
+        + "\n\ndef snapped() -> int:\n    return 7\n"
+    )
+    new_head = _git_commit(repo, "add snapped")
+
+    incremental_reindex(repo_root=repo, db_path=db)
+
+    conn = open_store(db)
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM symbol_snapshots WHERE commit_hash=? AND qualified_name=?",
+            (new_head, "pkg.auth.snapped"),
+        ).fetchone()
+        assert row is not None
+    finally:
+        conn.close()
