@@ -131,3 +131,31 @@ def test_answer_regex_has_ignorecase_flag():
     """Regression guard: ensure the flag stays set."""
     assert _ANSWER_LINE.flags & re.IGNORECASE
     assert _TOOL_LINE.flags & re.IGNORECASE
+
+
+def test_parse_first_prefers_answer_when_both_appear():
+    """When the model emits both TOOL and ANSWER, accept the answer.
+    Plan-06 dogfood showed qwen2.5-coder:7b doing this regularly.
+    """
+    text = (
+        'TOOL: conceptual {"query": "delta"}\n'
+        '\n'
+        'Answer: compute_delta\n'
+    )
+    kind, name, body = _parse_first(text)
+    assert kind == "answer"
+    assert body.strip() == "compute_delta"
+
+
+def test_parse_first_tool_only_still_works():
+    """Regression: a TOOL-only response must still be detected as a tool call."""
+    kind, name, body = _parse_first('TOOL: grep {"pattern": "echo"}')
+    assert kind == "tool"
+    assert name == "grep"
+
+
+def test_parse_first_answer_only_still_works():
+    """Regression: an ANSWER-only response is terminal."""
+    kind, name, body = _parse_first("ANSWER: hello")
+    assert kind == "answer"
+    assert body == "hello"

@@ -62,13 +62,19 @@ def _describe(tools: list[AgentTool]) -> str:
 
 
 def _parse_first(text: str) -> tuple[str, str, str]:
-    """Return (kind, name_or_empty, body) where kind is 'tool', 'answer', or 'noise'."""
-    m = _TOOL_LINE.search(text)
-    if m:
-        return ("tool", m.group(1), m.group(2))
-    m = _ANSWER_LINE.search(text)
-    if m:
-        return ("answer", "", m.group(1).strip())
+    """Return (kind, name_or_empty, body) where kind is 'tool', 'answer', or 'noise'.
+
+    If both an ANSWER and a TOOL line appear in the response, the ANSWER wins.
+    Rationale: when the model emits both, it has enough information to answer —
+    accepting the answer saves a tool roundtrip. Discovered via Plan-06 dogfood
+    against qwen2.5-coder:7b, which routinely emits both.
+    """
+    m_ans = _ANSWER_LINE.search(text)
+    if m_ans:
+        return ("answer", "", m_ans.group(1).strip())
+    m_tool = _TOOL_LINE.search(text)
+    if m_tool:
+        return ("tool", m_tool.group(1), m_tool.group(2))
     return ("noise", "", text)
 
 
