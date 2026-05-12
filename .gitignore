@@ -50,3 +50,6 @@ benchmarks/runs/
 
 # Plan-06 benchmark: external repos are cloned by setup_repos.py.
 benchmarks/repos/
+
+# Internal planning notes — kept locally, not published
+.local-planning/

@@ -1,77 +1,67 @@
 # yapdex
 
-> Local-first MCP server that gives AI agents a token-efficient, commit-aware semantic index of your codebase. Your agent forgets your code between queries; yapdex gives it a memory cursor.
+A local-first MCP server that gives an AI coding agent a persistent, commit-aware index of your codebase. The point: stop burning tokens rediscovering the same files every turn.
 
-## What it does
+```bash
+yapdex init       # one-time: builds .yapdex/index.db and installs git hooks
+yapdex serve      # MCP stdio server
+```
 
-yapdex runs an MCP stdio server backed by a three-layer index:
+Wire it into Claude Desktop or any MCP client and point at any Python repo.
 
-- **L1 — structural** (tree-sitter + Jedi): every function, class, import, and call edge in a SQLite database. Built by `yapdex init`.
-- **L2 — lazy semantic cache** (Ollama-backed): per-symbol LLM summaries, role-tagged from a closed enum, generated on demand and content-hashed so they survive non-semantic edits.
-- **Structural delta computer**: `changes_since(commit)` returns a tiny structural diff — added/removed symbols, signature changes, content-hash renames, added/removed call edges. The agent re-queries this instead of re-scanning the codebase.
+## Does it actually help
 
-Seven MCP tools for the agent: `pinpoint`, `callers`, `compositional`, `conceptual`, `changes_since`, `drill`, `repo_overview`.
+Same Ollama model, same 15 hand-written questions, same machine. yapdex agent vs a `grep` agent of the same shape:
 
-## The numbers — yapdex vs grep, same model, same machine
+### qwen2.5-coder:14b (recommended)
 
-Reproducible benchmark: 15 hand-written questions across `click @ 8.1.7` and yapdex itself, both runners use the same local Ollama model under the same ReAct agent loop. Token counts are LLM-reported (Ollama's `prompt_eval_count` + `eval_count`); accuracy is regex/glob-judged against expected symbols + files.
+| Category       | grep            | yapdex          |
+|----------------|-----------------|-----------------|
+| pinpoint       | 29% / 11.3k tok | **43%** / 12.6k |
+| compositional  | **67%** / 3.9k  | 33% / 6.8k      |
+| conceptual     | 0% / 25.5k      | **40%** / 11.1k |
+| **total**      | **27% / 40.8k** | **40% / 30.5k** |
 
-### qwen2.5-coder:14b — recommended
+yapdex answers 50% more questions correctly and uses 25% fewer tokens. Most of the win comes from `conceptual` queries (where regex search returns nothing useful) and pinpoint accuracy. On `compositional`, where the answer is a direct symbol name, plain `grep` wins outright. Snapshot in `benchmarks/results/`.
 
-| Category | grep | yapdex |
-|---|---|---|
-| compositional | 3935 tok (67%) | 6756 tok (33%) |
-| conceptual | 25533 tok (0%) | 11141 tok (40%) |
-| pinpoint | 11284 tok (29%) | 12613 tok (43%) |
-| **total** | **40752 tok (27%)** | **30510 tok (40%)** |
+### qwen2.5-coder:7b (cheap mode)
 
-Snapshot: [`benchmarks/results/2026-05-12-6a9eb54-14b.md`](benchmarks/results/2026-05-12-6a9eb54-14b.md).
+| Category       | grep            | yapdex          |
+|----------------|-----------------|-----------------|
+| compositional  | 0% / 4.6k       | 0% / 29.8k      |
+| conceptual     | 0% / 9.6k       | **20%** / 20.9k |
+| pinpoint       | 29% / 14.7k     | **43%** / 25.7k |
+| **total**      | **13% / 28.9k** | **27% / 76.4k** |
 
-**Tokens-per-correct: grep 10.2k vs yapdex 5.1k — yapdex is 2× more efficient overall.** It's also +48% more accurate on the same hardware (40% vs 27%). The win is concentrated in `conceptual` questions — grep can't answer any of them; yapdex scores 40% at half the tokens. On `pinpoint` yapdex wins on accuracy at near-identical cost. On `compositional` grep wins because regex search hits direct names; this is a real per-category loss and worth knowing before you adopt yapdex.
+7B still doubles grep on accuracy but the token cost climbs. Smaller models have less capacity to compose tool calls. The structural index helps less when the model can't use it well. Run 14B if your machine can handle it.
 
-### qwen2.5-coder:7b — honest small-model comparison
-
-| Category | grep | yapdex |
-|---|---|---|
-| compositional | 4642 tok (0%) | 29843 tok (0%) |
-| conceptual | 9568 tok (0%) | 20857 tok (20%) |
-| pinpoint | 14676 tok (29%) | 25684 tok (43%) |
-| **total** | **28886 tok (13%)** | **76384 tok (27%)** |
-
-Snapshot: [`benchmarks/results/2026-05-12-6a9eb54-7b.md`](benchmarks/results/2026-05-12-6a9eb54-7b.md).
-
-At 7B, the indexer's value is muted: yapdex still doubles grep's accuracy (27% vs 13%), but at 2.6× the token cost. The smaller model has less capacity to compose multi-tool reasoning. Recommendation: use a 14B-class model for production; 7B is functional for development but the structural indexing's payoff is smaller.
-
-### Reproduce
+## Reproduce the numbers
 
 ```bash
 ollama pull qwen2.5-coder:14b
 python benchmarks/setup_repos.py
 python -m yapdex reindex --rebuild --repo .
-python -m yapdex reindex --rebuild --repo benchmarks/repos/click
 python -m yapdex bench --runners grep,yapdex
 ```
 
-The full bench takes ~25-40 min on consumer hardware at 14B. Override the model with `YAPDEX_OLLAMA_MODEL=qwen2.5-coder:7b` to reproduce the 7B run.
+About 25-40 minutes wall-clock at 14B on consumer hardware. Override with `YAPDEX_OLLAMA_MODEL=qwen2.5-coder:7b` to run the 7B version.
 
-## Install + quickstart
+## Install
 
 ```bash
 git clone https://github.com/AnirudPaul/yapdex.git
 cd yapdex
 python -m venv .venv
-.venv/Scripts/python.exe -m pip install -e ".[dev]"
-.venv/Scripts/python.exe -m pytest    # 255 tests, 1 skipped — should be green
-
-# Index your own repo:
-cd /path/to/your/python/repo
-python -m yapdex init               # builds .yapdex/index.db; installs git hooks
-python -m yapdex serve              # MCP stdio server
+source .venv/bin/activate              # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+pytest                                 # 255 tests, ~5 min
 ```
 
-If Ollama is running with `qwen2.5-coder:14b` (or `:7b`) pulled, the L2 semantic cache populates lazily on demand. Without Ollama, L2-dependent MCP tools degrade gracefully — L1 (structural) still works.
+Python 3.11+.
 
-## Hook up to Claude Desktop / Claude Code
+## Use it from an MCP client
+
+Claude Desktop or Claude Code config:
 
 ```json
 {
@@ -84,29 +74,34 @@ If Ollama is running with `qwen2.5-coder:14b` (or `:7b`) pulled, the L2 semantic
 }
 ```
 
-## What ships in v1
+The agent gets seven tools:
 
-| Plan | Status | Description |
-|---|---|---|
-| 01 — L1 indexer foundation | done | `yapdex init` builds a queryable SQLite index |
-| 02 — Incremental reindex + git hooks | done | diff-driven updates, post-commit / post-merge / post-checkout hooks |
-| 03 — MCP server + 7 tools | done | FastMCP stdio server |
-| 04 — L2 lazy semantic cache | done | Ollama-backed summaries, closed role-tag enum |
-| 05 — Structural delta computer | done | rich `changes_since` with rename + signature detection |
-| 06 — yapdex-bench | done | reproducible benchmark vs grep |
-| 07 — Launch polish | done | this release |
+- `pinpoint` — find a symbol by name
+- `callers` — who calls this function
+- `compositional` — symbols matching multiple constraints (role tags, file globs)
+- `conceptual` — semantic FTS5 search over LLM-generated summaries
+- `changes_since` — structural diff between two commits
+- `drill` — symbol source or summary on demand
+- `repo_overview` — high-level shape of the codebase
 
-## Honest limitations (carried into v1)
+If Ollama is running with `qwen2.5-coder:14b`, the semantic cache populates lazily as the agent asks for it. Without Ollama, the L1 structural tools still work; conceptual search degrades gracefully.
 
-- **The benchmark is 15 questions across 2 repos.** Designed for repeatability over breadth. The `compositional` category in particular reveals a real per-category loss against grep — direct-name questions favor regex search. v1.1 will broaden the bench and likely redesign compositional questions to require genuine multi-file reasoning.
-- **The "≥5× tokens-per-correct" gate from the design spec is missed.** Actual win at 14B is ~2× on tokens-per-correct overall; the per-category breakdown above is the real story.
-- **`claude_code` runner is a stub.** Claude Code requires `ANTHROPIC_API_KEY`. Anyone with a key can subclass `ClaudeCodeRunner`.
-- **`aider` runner is dropped from v1.** Aider opens browser tabs on unknown models, breaking unattended benchmarking. v1.1 will either configure litellm correctly or ship a different fairness baseline.
-- **Rename detection only catches file moves** where the def-line is preserved (content_hash hits). In-place renames where `def foo` becomes `def bar` register as add+remove rather than rename. Documented Plan-05 caveat.
-- **No PyPI package yet.** `pip install -e .` from clone only. Will ship to PyPI based on early feedback.
-- **Three minor code-review concerns ship unfixed**: grep tool regex safety (10s timeout caps blast radius), aider chat-history pollution into bench repo, missing CLI happy-path test. Tracked in v1.1 backlog.
+## How it works
 
-These are listed here, not buried in a changelog — honesty as a credibility multiplier.
+Three things stacked:
+
+1. **L1 — structural**: tree-sitter parses every file. Jedi resolves Python call edges. Everything lands in SQLite. Built by `yapdex init`. Kept fresh by a post-commit git hook.
+2. **L2 — semantic**: per-symbol LLM summaries with a closed role-tag enum. Generated on demand against local Ollama. Keyed by content hash so they survive non-semantic edits.
+3. **Delta computer**: `changes_since(commit_a, commit_b)` returns added/removed symbols, signature changes, call-edge deltas, file moves. The agent re-queries this instead of re-scanning.
+
+Everything is local. No API keys. No cloud calls. Ollama is the only optional dependency, and only for L2.
+
+## What's not in v1
+
+- The bench is 15 questions across 2 repos. Designed for repeatability, not breadth.
+- `claude_code` is a stub runner. Plug in your own `ANTHROPIC_API_KEY` to enable.
+- Rename detection catches file moves where the def-line is preserved. In-place renames register as add+remove.
+- No PyPI release yet. Install from source.
 
 ## License
 
