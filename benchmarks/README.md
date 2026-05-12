@@ -5,7 +5,7 @@ on hand-written questions across real Python codebases.
 
 ## Prerequisites
 
-- Ollama running locally: `ollama serve` then `ollama pull qwen2.5:7b`
+- Ollama running locally: `ollama serve` then `ollama pull qwen2.5-coder:7b`
 - (Optional) `aider-chat` installed: `pip install aider-chat` — required if
   you want the `aider` runner included.
 

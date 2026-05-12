@@ -31,4 +31,4 @@ SIDE_EFFECTS: frozenset[str] = frozenset({
 })
 
 DEFAULT_OLLAMA_URL: str = os.environ.get("REPOLENS_OLLAMA_URL", "http://localhost:11434")
-DEFAULT_OLLAMA_MODEL: str = os.environ.get("REPOLENS_OLLAMA_MODEL", "qwen2.5:7b")
+DEFAULT_OLLAMA_MODEL: str = os.environ.get("REPOLENS_OLLAMA_MODEL", "qwen2.5-coder:7b")

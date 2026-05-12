@@ -114,7 +114,7 @@ def test_run_agent_times_out():
 
 def test_parse_first_recognizes_lowercase_answer():
     """qwen2.5-coder:7b writes 'Answer:' — must be recognized as terminal."""
-    kind, name, body = _parse_first("Answer: hello world")
+    kind, _name, body = _parse_first("Answer: hello world")
     assert kind == "answer"
     assert body == "hello world"
 
@@ -142,21 +142,21 @@ def test_parse_first_prefers_answer_when_both_appear():
         '\n'
         'Answer: compute_delta\n'
     )
-    kind, name, body = _parse_first(text)
+    kind, _name, body = _parse_first(text)
     assert kind == "answer"
     assert body.strip() == "compute_delta"
 
 
 def test_parse_first_tool_only_still_works():
     """Regression: a TOOL-only response must still be detected as a tool call."""
-    kind, name, body = _parse_first('TOOL: grep {"pattern": "echo"}')
+    kind, name, _body = _parse_first('TOOL: grep {"pattern": "echo"}')
     assert kind == "tool"
     assert name == "grep"
 
 
 def test_parse_first_answer_only_still_works():
     """Regression: an ANSWER-only response is terminal."""
-    kind, name, body = _parse_first("ANSWER: hello")
+    kind, _name, body = _parse_first("ANSWER: hello")
     assert kind == "answer"
     assert body == "hello"
 
