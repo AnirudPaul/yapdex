@@ -1,8 +1,8 @@
-# repolens — Plan 01: L1 Indexer Foundation
+# yapdex — Plan 01: L1 Indexer Foundation
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ship a working `repolens init` that walks a Python repository, parses every file with tree-sitter, resolves Python semantics with Jedi, and writes an L1 (structural) SQLite index — fully tested end-to-end on a golden-repo fixture.
+**Goal:** Ship a working `yapdex init` that walks a Python repository, parses every file with tree-sitter, resolves Python semantics with Jedi, and writes an L1 (structural) SQLite index — fully tested end-to-end on a golden-repo fixture.
 
 **Architecture:** Layered modules with single-responsibility files: `store/` owns SQLite, `walker/` enumerates files, `parsers/` extracts symbols (one module per language family), `resolver/` adds Python semantic info via Jedi, `indexer/` orchestrates the pipeline in parallel, `cli/` wires everything to click commands. Every module is independently unit-tested; one integration test exercises the whole pipeline against a frozen-commit Python fixture.
 
@@ -18,15 +18,15 @@ D:/project_something/
 ├── .python-version                      # 3.11
 ├── README.md                            # minimal stub
 ├── src/
-│   └── repolens/
+│   └── yapdex/
 │       ├── __init__.py                  # version
-│       ├── __main__.py                  # python -m repolens entrypoint
+│       ├── __main__.py                  # python -m yapdex entrypoint
 │       ├── cli/
 │       │   ├── __init__.py
 │       │   ├── main.py                  # click root group
-│       │   ├── version.py               # `repolens version`
-│       │   ├── init.py                  # `repolens init`
-│       │   └── doctor.py                # `repolens doctor` (minimal v1)
+│       │   ├── version.py               # `yapdex version`
+│       │   ├── init.py                  # `yapdex init`
+│       │   └── doctor.py                # `yapdex doctor` (minimal v1)
 │       ├── store/
 │       │   ├── __init__.py
 │       │   ├── schema.py                # SQL schema as constants
@@ -94,15 +94,15 @@ D:/project_something/
 - Create: `D:/project_something/pyproject.toml`
 - Create: `D:/project_something/.python-version`
 - Create: `D:/project_something/README.md`
-- Create: `D:/project_something/src/repolens/__init__.py`
-- Create: `D:/project_something/src/repolens/__main__.py`
+- Create: `D:/project_something/src/yapdex/__init__.py`
+- Create: `D:/project_something/src/yapdex/__main__.py`
 - Create: `D:/project_something/tests/__init__.py`
 
 - [ ] **Step 1.1: Create `pyproject.toml`**
 
 ```toml
 [project]
-name = "repolens"
+name = "yapdex"
 version = "0.0.1"
 description = "Local-first MCP server giving AI agents a token-efficient semantic codebase index."
 readme = "README.md"
@@ -125,7 +125,7 @@ dev = [
 ]
 
 [project.scripts]
-repolens = "repolens.cli.main:cli"
+yapdex = "yapdex.cli.main:cli"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -159,27 +159,27 @@ markers = [
 - [ ] **Step 1.3: Create `README.md` (stub)**
 
 ```markdown
-# repolens
+# yapdex
 
 Local-first MCP server that gives AI agents a token-efficient semantic codebase index.
 
-**Status:** v0 in development. See [docs/specs/2026-05-10-repolens-design.md](docs/specs/2026-05-10-repolens-design.md).
+**Status:** v0 in development. See [docs/specs/2026-05-10-yapdex-design.md](docs/specs/2026-05-10-yapdex-design.md).
 
 ## License
 
 MIT.
 ```
 
-- [ ] **Step 1.4: Create `src/repolens/__init__.py`**
+- [ ] **Step 1.4: Create `src/yapdex/__init__.py`**
 
 ```python
 __version__ = "0.0.1"
 ```
 
-- [ ] **Step 1.5: Create `src/repolens/__main__.py`**
+- [ ] **Step 1.5: Create `src/yapdex/__main__.py`**
 
 ```python
-from repolens.cli.main import cli
+from yapdex.cli.main import cli
 
 if __name__ == "__main__":
     cli()
@@ -196,7 +196,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
-Expected: `Successfully installed repolens-0.0.1` plus the dev tools.
+Expected: `Successfully installed yapdex-0.0.1` plus the dev tools.
 
 - [ ] **Step 1.8: Verify pytest discovery (no tests yet, but no errors)**
 
@@ -355,8 +355,8 @@ git commit -m "test: add shared fixtures + tiny_python_repo sample tree"
 ## Task 3: Content hashing utility
 
 **Files:**
-- Create: `D:/project_something/src/repolens/util/__init__.py`
-- Create: `D:/project_something/src/repolens/util/hashing.py`
+- Create: `D:/project_something/src/yapdex/util/__init__.py`
+- Create: `D:/project_something/src/yapdex/util/hashing.py`
 - Create: `D:/project_something/tests/util/__init__.py`
 - Create: `D:/project_something/tests/util/test_hashing.py`
 
@@ -368,7 +368,7 @@ Normalization rules for v1:
 - Drop trailing newlines at end of input
 - Encode as UTF-8 NFC before hashing
 
-- [ ] **Step 3.1: Create `src/repolens/util/__init__.py`** (empty)
+- [ ] **Step 3.1: Create `src/yapdex/util/__init__.py`** (empty)
 
 - [ ] **Step 3.2: Create `tests/util/__init__.py`** (empty)
 
@@ -377,7 +377,7 @@ Normalization rules for v1:
 Create `tests/util/test_hashing.py`:
 
 ```python
-from repolens.util.hashing import content_hash
+from yapdex.util.hashing import content_hash
 
 
 def test_identical_input_yields_identical_hash():
@@ -412,11 +412,11 @@ def test_returns_64_hex_chars():
 - [ ] **Step 3.4: Run tests; confirm they fail**
 
 Run: `pytest tests/util/test_hashing.py -v`
-Expected: 5 errors with `ModuleNotFoundError: No module named 'repolens.util.hashing'`.
+Expected: 5 errors with `ModuleNotFoundError: No module named 'yapdex.util.hashing'`.
 
 - [ ] **Step 3.5: Implement the module**
 
-Create `src/repolens/util/hashing.py`:
+Create `src/yapdex/util/hashing.py`:
 
 ```python
 """Stable content hashing for source-text fragments."""
@@ -450,7 +450,7 @@ Expected: 5 passed.
 - [ ] **Step 3.7: Commit**
 
 ```bash
-git add src/repolens/util/ tests/util/
+git add src/yapdex/util/ tests/util/
 git commit -m "feat(util): content_hash with whitespace-normalized sha256"
 ```
 
@@ -459,7 +459,7 @@ git commit -m "feat(util): content_hash with whitespace-normalized sha256"
 ## Task 4: Git HEAD-commit utility
 
 **Files:**
-- Create: `D:/project_something/src/repolens/util/git.py`
+- Create: `D:/project_something/src/yapdex/util/git.py`
 - Create: `D:/project_something/tests/util/test_git.py`
 
 Why: every indexed symbol records the `commit_hash` it was extracted at. We don't want to depend on a heavy git library; subprocess is fine.
@@ -474,7 +474,7 @@ from pathlib import Path
 
 import pytest
 
-from repolens.util.git import head_commit_hash
+from yapdex.util.git import head_commit_hash
 
 
 @pytest.fixture
@@ -505,7 +505,7 @@ Expected: 2 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 4.3: Implement**
 
-Create `src/repolens/util/git.py`:
+Create `src/yapdex/util/git.py`:
 
 ```python
 """Minimal git interaction (read-only)."""
@@ -543,7 +543,7 @@ Expected: 2 passed.
 - [ ] **Step 4.5: Commit**
 
 ```bash
-git add src/repolens/util/git.py tests/util/test_git.py
+git add src/yapdex/util/git.py tests/util/test_git.py
 git commit -m "feat(util): head_commit_hash via git subprocess"
 ```
 
@@ -552,14 +552,14 @@ git commit -m "feat(util): head_commit_hash via git subprocess"
 ## Task 5: SQLite schema constants
 
 **Files:**
-- Create: `D:/project_something/src/repolens/store/__init__.py`
-- Create: `D:/project_something/src/repolens/store/schema.py`
+- Create: `D:/project_something/src/yapdex/store/__init__.py`
+- Create: `D:/project_something/src/yapdex/store/schema.py`
 - Create: `D:/project_something/tests/store/__init__.py`
 - Create: `D:/project_something/tests/store/test_schema.py`
 
 This task hardcodes the L1-relevant tables only. L2/L3 tables come in later plans. Schema version starts at `1`.
 
-- [ ] **Step 5.1: Create `src/repolens/store/__init__.py`** (empty)
+- [ ] **Step 5.1: Create `src/yapdex/store/__init__.py`** (empty)
 
 - [ ] **Step 5.2: Create `tests/store/__init__.py`** (empty)
 
@@ -570,7 +570,7 @@ Create `tests/store/test_schema.py`:
 ```python
 import sqlite3
 
-from repolens.store.schema import SCHEMA_VERSION, SCHEMA_STATEMENTS
+from yapdex.store.schema import SCHEMA_VERSION, SCHEMA_STATEMENTS
 
 
 def test_schema_version_is_int():
@@ -614,7 +614,7 @@ Expected: 4 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 5.5: Implement schema**
 
-Create `src/repolens/store/schema.py`:
+Create `src/yapdex/store/schema.py`:
 
 ```python
 """SQLite schema for the L1 structural index.
@@ -711,7 +711,7 @@ Expected: 4 passed.
 - [ ] **Step 5.7: Commit**
 
 ```bash
-git add src/repolens/store/__init__.py src/repolens/store/schema.py tests/store/
+git add src/yapdex/store/__init__.py src/yapdex/store/schema.py tests/store/
 git commit -m "feat(store): L1 schema constants (meta, files, symbols, calls, imports, errors)"
 ```
 
@@ -720,7 +720,7 @@ git commit -m "feat(store): L1 schema constants (meta, files, symbols, calls, im
 ## Task 6: Store connection + migration check
 
 **Files:**
-- Create: `D:/project_something/src/repolens/store/connection.py`
+- Create: `D:/project_something/src/yapdex/store/connection.py`
 - Create: `D:/project_something/tests/store/test_connection.py`
 
 Goal: `open_store(path) -> sqlite3.Connection` that creates the file if missing, applies schema, enables WAL mode, and refuses to open a db with a future schema version (graceful error).
@@ -735,11 +735,11 @@ from pathlib import Path
 
 import pytest
 
-from repolens.store.connection import (
+from yapdex.store.connection import (
     SchemaTooNewError,
     open_store,
 )
-from repolens.store.schema import SCHEMA_VERSION
+from yapdex.store.schema import SCHEMA_VERSION
 
 
 def test_open_creates_db_file(tmp_db_path: Path):
@@ -808,7 +808,7 @@ Expected: 6 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 6.3: Implement connection module**
 
-Create `src/repolens/store/connection.py`:
+Create `src/yapdex/store/connection.py`:
 
 ```python
 """Open + migrate the SQLite store."""
@@ -817,7 +817,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from repolens.store.schema import SCHEMA_STATEMENTS, SCHEMA_VERSION
+from yapdex.store.schema import SCHEMA_STATEMENTS, SCHEMA_VERSION
 
 
 class SchemaTooNewError(RuntimeError):
@@ -852,13 +852,13 @@ def open_store(path: Path) -> sqlite3.Connection:
     if on_disk > SCHEMA_VERSION:
         conn.close()
         raise SchemaTooNewError(
-            f"index.db schema_version={on_disk} > supported {SCHEMA_VERSION}; upgrade repolens."
+            f"index.db schema_version={on_disk} > supported {SCHEMA_VERSION}; upgrade yapdex."
         )
     if on_disk < SCHEMA_VERSION:
         # No real migrations exist yet; for now reject (future plans add migrators).
         conn.close()
         raise SchemaTooNewError(
-            f"index.db schema_version={on_disk} < {SCHEMA_VERSION}; run 'repolens reindex --rebuild'."
+            f"index.db schema_version={on_disk} < {SCHEMA_VERSION}; run 'yapdex reindex --rebuild'."
         )
     return conn
 ```
@@ -871,7 +871,7 @@ Expected: 6 passed.
 - [ ] **Step 6.5: Commit**
 
 ```bash
-git add src/repolens/store/connection.py tests/store/test_connection.py
+git add src/yapdex/store/connection.py tests/store/test_connection.py
 git commit -m "feat(store): open_store with WAL + schema-version guard"
 ```
 
@@ -880,7 +880,7 @@ git commit -m "feat(store): open_store with WAL + schema-version guard"
 ## Task 7: Bulk write helpers
 
 **Files:**
-- Create: `D:/project_something/src/repolens/store/writes.py`
+- Create: `D:/project_something/src/yapdex/store/writes.py`
 - Create: `D:/project_something/tests/store/test_writes.py`
 
 Why a separate module: Task 14's orchestrator does many inserts in one transaction. Centralizing them keeps SQL out of the indexer.
@@ -892,8 +892,8 @@ Create `tests/store/test_writes.py`:
 ```python
 from pathlib import Path
 
-from repolens.store.connection import open_store
-from repolens.store.writes import (
+from yapdex.store.connection import open_store
+from yapdex.store.writes import (
     insert_call,
     insert_file,
     insert_import,
@@ -994,7 +994,7 @@ Expected: 5 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 7.3: Implement writes module**
 
-Create `src/repolens/store/writes.py`:
+Create `src/yapdex/store/writes.py`:
 
 ```python
 """Insert/upsert helpers for the L1 index."""
@@ -1101,7 +1101,7 @@ Expected: 5 passed.
 - [ ] **Step 7.5: Commit**
 
 ```bash
-git add src/repolens/store/writes.py tests/store/test_writes.py
+git add src/yapdex/store/writes.py tests/store/test_writes.py
 git commit -m "feat(store): bulk write helpers (insert_file/symbol/call/import, set_meta)"
 ```
 
@@ -1110,12 +1110,12 @@ git commit -m "feat(store): bulk write helpers (insert_file/symbol/call/import, 
 ## Task 8: File walker
 
 **Files:**
-- Create: `D:/project_something/src/repolens/walker/__init__.py`
-- Create: `D:/project_something/src/repolens/walker/walker.py`
+- Create: `D:/project_something/src/yapdex/walker/__init__.py`
+- Create: `D:/project_something/src/yapdex/walker/walker.py`
 - Create: `D:/project_something/tests/walker/__init__.py`
 - Create: `D:/project_something/tests/walker/test_walker.py`
 
-The walker yields `(absolute_path, language)` tuples. It honors `.gitignore` (via pathspec) and `.repolensignore` if present, and ALWAYS skips `.git/`, `.repolens/`, `__pycache__/`, `node_modules/`, `.venv/`, `venv/`.
+The walker yields `(absolute_path, language)` tuples. It honors `.gitignore` (via pathspec) and `.yapdexignore` if present, and ALWAYS skips `.git/`, `.yapdex/`, `__pycache__/`, `node_modules/`, `.venv/`, `venv/`.
 
 For v1, language detection is by extension only:
 - `.py` → `python`
@@ -1126,7 +1126,7 @@ For v1, language detection is by extension only:
 - `.java` → `java`
 - everything else → not yielded
 
-- [ ] **Step 8.1: Create `src/repolens/walker/__init__.py`** (empty)
+- [ ] **Step 8.1: Create `src/yapdex/walker/__init__.py`** (empty)
 
 - [ ] **Step 8.2: Create `tests/walker/__init__.py`** (empty)
 
@@ -1137,7 +1137,7 @@ Create `tests/walker/test_walker.py`:
 ```python
 from pathlib import Path
 
-from repolens.walker.walker import walk_repo
+from yapdex.walker.walker import walk_repo
 
 
 def _make(repo: Path, rel: str, content: str = "") -> Path:
@@ -1194,8 +1194,8 @@ def test_respects_gitignore(tmp_path: Path):
     assert paths == ["real.py"]
 
 
-def test_respects_repolensignore(tmp_path: Path):
-    _make(tmp_path, ".repolensignore", "ignored.py\n")
+def test_respects_yapdexignore(tmp_path: Path):
+    _make(tmp_path, ".yapdexignore", "ignored.py\n")
     _make(tmp_path, "ignored.py", "")
     _make(tmp_path, "real.py", "")
 
@@ -1219,7 +1219,7 @@ Expected: 7 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 8.5: Implement walker**
 
-Create `src/repolens/walker/walker.py`:
+Create `src/yapdex/walker/walker.py`:
 
 ```python
 """Walk a repo, yielding (path, language) for indexable files."""
@@ -1242,14 +1242,14 @@ EXTENSION_TO_LANGUAGE: dict[str, str] = {
 }
 
 ALWAYS_SKIP_DIRS: frozenset[str] = frozenset(
-    {".git", ".repolens", "__pycache__", "node_modules", ".venv", "venv", ".tox", ".mypy_cache",
+    {".git", ".yapdex", "__pycache__", "node_modules", ".venv", "venv", ".tox", ".mypy_cache",
      ".pytest_cache", ".ruff_cache", "dist", "build"}
 )
 
 
 def _load_ignore_spec(repo: Path) -> pathspec.PathSpec:
     patterns: list[str] = []
-    for fname in (".gitignore", ".repolensignore"):
+    for fname in (".gitignore", ".yapdexignore"):
         f = repo / fname
         if f.exists():
             patterns.extend(f.read_text(encoding="utf-8", errors="replace").splitlines())
@@ -1289,8 +1289,8 @@ Expected: 7 passed.
 - [ ] **Step 8.7: Commit**
 
 ```bash
-git add src/repolens/walker/ tests/walker/
-git commit -m "feat(walker): file enumeration with gitignore + repolensignore"
+git add src/yapdex/walker/ tests/walker/
+git commit -m "feat(walker): file enumeration with gitignore + yapdexignore"
 ```
 
 ---
@@ -1298,14 +1298,14 @@ git commit -m "feat(walker): file enumeration with gitignore + repolensignore"
 ## Task 9: Parser dataclasses
 
 **Files:**
-- Create: `D:/project_something/src/repolens/parsers/__init__.py`
-- Create: `D:/project_something/src/repolens/parsers/base.py`
+- Create: `D:/project_something/src/yapdex/parsers/__init__.py`
+- Create: `D:/project_something/src/yapdex/parsers/base.py`
 
 Define the records every parser produces. These flow through the pipeline into the store.
 
-- [ ] **Step 9.1: Create `src/repolens/parsers/__init__.py`** (empty)
+- [ ] **Step 9.1: Create `src/yapdex/parsers/__init__.py`** (empty)
 
-- [ ] **Step 9.2: Create `src/repolens/parsers/base.py`**
+- [ ] **Step 9.2: Create `src/yapdex/parsers/base.py`**
 
 ```python
 """Parser-output dataclasses shared across language backends."""
@@ -1357,13 +1357,13 @@ class ParseResult:
 
 - [ ] **Step 9.3: Verify imports**
 
-Run: `python -c "from repolens.parsers.base import Symbol, CallEdge, ImportEdge, ParseResult; print('ok')"`
+Run: `python -c "from yapdex.parsers.base import Symbol, CallEdge, ImportEdge, ParseResult; print('ok')"`
 Expected: `ok`
 
 - [ ] **Step 9.4: Commit**
 
 ```bash
-git add src/repolens/parsers/__init__.py src/repolens/parsers/base.py
+git add src/yapdex/parsers/__init__.py src/yapdex/parsers/base.py
 git commit -m "feat(parsers): Symbol/CallEdge/ImportEdge/ParseResult dataclasses"
 ```
 
@@ -1372,13 +1372,13 @@ git commit -m "feat(parsers): Symbol/CallEdge/ImportEdge/ParseResult dataclasses
 ## Task 10: Tree-sitter setup helper
 
 **Files:**
-- Create: `D:/project_something/src/repolens/parsers/tree_sitter_setup.py`
+- Create: `D:/project_something/src/yapdex/parsers/tree_sitter_setup.py`
 
 Why a separate file: language packs are imported lazily — loading every language at import time slows test suite.
 
 - [ ] **Step 10.1: Implement**
 
-Create `src/repolens/parsers/tree_sitter_setup.py`:
+Create `src/yapdex/parsers/tree_sitter_setup.py`:
 
 ```python
 """Lazy tree-sitter parser construction."""
@@ -1412,13 +1412,13 @@ def get_parser(language: str) -> tree_sitter.Parser:
 
 - [ ] **Step 10.2: Smoke-test interactively**
 
-Run: `python -c "from repolens.parsers.tree_sitter_setup import get_parser; p = get_parser('python'); t = p.parse(b'x = 1'); print(t.root_node.sexp()[:40])"`
+Run: `python -c "from yapdex.parsers.tree_sitter_setup import get_parser; p = get_parser('python'); t = p.parse(b'x = 1'); print(t.root_node.sexp()[:40])"`
 Expected: prints something starting with `(module (expression_statement ...`
 
 - [ ] **Step 10.3: Commit**
 
 ```bash
-git add src/repolens/parsers/tree_sitter_setup.py
+git add src/yapdex/parsers/tree_sitter_setup.py
 git commit -m "feat(parsers): lazy tree-sitter parser cache via language-pack"
 ```
 
@@ -1427,7 +1427,7 @@ git commit -m "feat(parsers): lazy tree-sitter parser cache via language-pack"
 ## Task 11: Python parser (symbols)
 
 **Files:**
-- Create: `D:/project_something/src/repolens/parsers/python_parser.py`
+- Create: `D:/project_something/src/yapdex/parsers/python_parser.py`
 - Create: `D:/project_something/tests/parsers/__init__.py`
 - Create: `D:/project_something/tests/parsers/test_python_parser.py`
 
@@ -1446,7 +1446,7 @@ Signature is the function's def line minus body. `is_public` = name does not sta
 Create `tests/parsers/test_python_parser.py`:
 
 ```python
-from repolens.parsers.python_parser import parse_python
+from yapdex.parsers.python_parser import parse_python
 
 
 SAMPLE = b'''"""Auth module."""
@@ -1569,7 +1569,7 @@ Expected: 10 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 11.4: Implement**
 
-Create `src/repolens/parsers/python_parser.py`:
+Create `src/yapdex/parsers/python_parser.py`:
 
 ```python
 """Python symbol extraction via tree-sitter (no semantics — that's the resolver)."""
@@ -1577,9 +1577,9 @@ from __future__ import annotations
 
 import tree_sitter
 
-from repolens.parsers.base import ImportEdge, ParseResult, Symbol
-from repolens.parsers.tree_sitter_setup import get_parser
-from repolens.util.hashing import content_hash
+from yapdex.parsers.base import ImportEdge, ParseResult, Symbol
+from yapdex.parsers.tree_sitter_setup import get_parser
+from yapdex.util.hashing import content_hash
 
 
 def _is_public(name: str) -> bool:
@@ -1803,7 +1803,7 @@ Expected: 10 passed. (If `test_malformed_source_returns_error` fails because tre
 - [ ] **Step 11.6: Commit**
 
 ```bash
-git add src/repolens/parsers/python_parser.py tests/parsers/test_python_parser.py
+git add src/yapdex/parsers/python_parser.py tests/parsers/test_python_parser.py
 git commit -m "feat(parsers): Python tree-sitter symbol + import extraction"
 ```
 
@@ -1812,7 +1812,7 @@ git commit -m "feat(parsers): Python tree-sitter symbol + import extraction"
 ## Task 12: Generic (non-Python) parser
 
 **Files:**
-- Create: `D:/project_something/src/repolens/parsers/generic_parser.py`
+- Create: `D:/project_something/src/yapdex/parsers/generic_parser.py`
 - Create: `D:/project_something/tests/parsers/test_generic_parser.py`
 
 For non-Python languages we only do a syntactic surface pass: top-level function/method/class names, no semantic resolution, `is_public` always True, qualified_name = `<file_path_no_ext_dotted>.<name>`. Calls are NOT extracted (deep semantic is Python-only in v1).
@@ -1824,7 +1824,7 @@ We use a per-language node-type map.
 Create `tests/parsers/test_generic_parser.py`:
 
 ```python
-from repolens.parsers.generic_parser import parse_generic
+from yapdex.parsers.generic_parser import parse_generic
 
 
 def test_typescript_finds_function_declaration():
@@ -1861,7 +1861,7 @@ Expected: 4 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 12.3: Implement**
 
-Create `src/repolens/parsers/generic_parser.py`:
+Create `src/yapdex/parsers/generic_parser.py`:
 
 ```python
 """Syntactic-only multi-language parser (Python is handled by python_parser)."""
@@ -1869,9 +1869,9 @@ from __future__ import annotations
 
 import tree_sitter
 
-from repolens.parsers.base import ParseResult, Symbol
-from repolens.parsers.tree_sitter_setup import get_parser
-from repolens.util.hashing import content_hash
+from yapdex.parsers.base import ParseResult, Symbol
+from yapdex.parsers.tree_sitter_setup import get_parser
+from yapdex.util.hashing import content_hash
 
 # Per-language: which node types contain a callable definition, and which child
 # field name carries the identifier.
@@ -1967,7 +1967,7 @@ Expected: 4 passed.
 - [ ] **Step 12.5: Commit**
 
 ```bash
-git add src/repolens/parsers/generic_parser.py tests/parsers/test_generic_parser.py
+git add src/yapdex/parsers/generic_parser.py tests/parsers/test_generic_parser.py
 git commit -m "feat(parsers): syntactic-only multi-language parser via tree-sitter"
 ```
 
@@ -1976,8 +1976,8 @@ git commit -m "feat(parsers): syntactic-only multi-language parser via tree-sitt
 ## Task 13: Jedi resolver
 
 **Files:**
-- Create: `D:/project_something/src/repolens/resolver/__init__.py`
-- Create: `D:/project_something/src/repolens/resolver/jedi_resolver.py`
+- Create: `D:/project_something/src/yapdex/resolver/__init__.py`
+- Create: `D:/project_something/src/yapdex/resolver/jedi_resolver.py`
 - Create: `D:/project_something/tests/resolver/__init__.py`
 - Create: `D:/project_something/tests/resolver/test_jedi_resolver.py`
 
@@ -1987,7 +1987,7 @@ For each Python file, given its `Symbol` list, the resolver returns:
 
 Jedi requires a `Project` rooted at the repo so cross-file resolution works.
 
-- [ ] **Step 13.1: Create `src/repolens/resolver/__init__.py`** (empty)
+- [ ] **Step 13.1: Create `src/yapdex/resolver/__init__.py`** (empty)
 
 - [ ] **Step 13.2: Create `tests/resolver/__init__.py`** (empty)
 
@@ -1998,8 +1998,8 @@ Create `tests/resolver/test_jedi_resolver.py`:
 ```python
 from pathlib import Path
 
-from repolens.parsers.python_parser import parse_python
-from repolens.resolver.jedi_resolver import resolve_python
+from yapdex.parsers.python_parser import parse_python
+from yapdex.resolver.jedi_resolver import resolve_python
 
 
 def test_resolves_call_to_local_function(tiny_repo_path: Path):
@@ -2052,7 +2052,7 @@ Expected: 4 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 13.5: Implement resolver**
 
-Create `src/repolens/resolver/jedi_resolver.py`:
+Create `src/yapdex/resolver/jedi_resolver.py`:
 
 ```python
 """Jedi-backed semantic resolution for Python: calls + qualified names."""
@@ -2062,7 +2062,7 @@ from pathlib import Path
 
 import jedi
 
-from repolens.parsers.base import CallEdge, Symbol
+from yapdex.parsers.base import CallEdge, Symbol
 
 
 def _qualify(definition: jedi.api.classes.BaseName) -> str | None:
@@ -2175,7 +2175,7 @@ Expected: 4 passed. (If a single assertion fails because Jedi's qualification di
 - [ ] **Step 13.7: Commit**
 
 ```bash
-git add src/repolens/resolver/ tests/resolver/
+git add src/yapdex/resolver/ tests/resolver/
 git commit -m "feat(resolver): Jedi-backed call-edge resolution for Python"
 ```
 
@@ -2184,14 +2184,14 @@ git commit -m "feat(resolver): Jedi-backed call-edge resolution for Python"
 ## Task 14: Per-file pipeline
 
 **Files:**
-- Create: `D:/project_something/src/repolens/indexer/__init__.py`
-- Create: `D:/project_something/src/repolens/indexer/pipeline.py`
+- Create: `D:/project_something/src/yapdex/indexer/__init__.py`
+- Create: `D:/project_something/src/yapdex/indexer/pipeline.py`
 - Create: `D:/project_something/tests/indexer/__init__.py`
 - Create: `D:/project_something/tests/indexer/test_pipeline.py`
 
 The pipeline consumes one `(absolute_path, language)` and produces a `ParseResult` with symbols + imports + (Python only) calls. It is designed to be called inside a multiprocessing worker.
 
-- [ ] **Step 14.1: Create `src/repolens/indexer/__init__.py`** (empty)
+- [ ] **Step 14.1: Create `src/yapdex/indexer/__init__.py`** (empty)
 
 - [ ] **Step 14.2: Create `tests/indexer/__init__.py`** (empty)
 
@@ -2202,7 +2202,7 @@ Create `tests/indexer/test_pipeline.py`:
 ```python
 from pathlib import Path
 
-from repolens.indexer.pipeline import index_one_file
+from yapdex.indexer.pipeline import index_one_file
 
 
 def test_python_pipeline_emits_symbols_and_calls(tiny_repo_path: Path):
@@ -2251,7 +2251,7 @@ Expected: 4 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 14.5: Implement pipeline**
 
-Create `src/repolens/indexer/pipeline.py`:
+Create `src/yapdex/indexer/pipeline.py`:
 
 ```python
 """Per-file indexing: read source, parse, resolve."""
@@ -2259,10 +2259,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from repolens.parsers.base import ParseResult
-from repolens.parsers.generic_parser import parse_generic
-from repolens.parsers.python_parser import parse_python
-from repolens.resolver.jedi_resolver import resolve_python
+from yapdex.parsers.base import ParseResult
+from yapdex.parsers.generic_parser import parse_generic
+from yapdex.parsers.python_parser import parse_python
+from yapdex.resolver.jedi_resolver import resolve_python
 
 
 def _module_dotted_for_python(rel_path: str) -> str:
@@ -2309,7 +2309,7 @@ Expected: 4 passed.
 - [ ] **Step 14.7: Commit**
 
 ```bash
-git add src/repolens/indexer/__init__.py src/repolens/indexer/pipeline.py tests/indexer/
+git add src/yapdex/indexer/__init__.py src/yapdex/indexer/pipeline.py tests/indexer/
 git commit -m "feat(indexer): per-file pipeline (parse + resolve, language-routed)"
 ```
 
@@ -2318,7 +2318,7 @@ git commit -m "feat(indexer): per-file pipeline (parse + resolve, language-route
 ## Task 15: Orchestrator (parallel index + DB write)
 
 **Files:**
-- Create: `D:/project_something/src/repolens/indexer/orchestrator.py`
+- Create: `D:/project_something/src/yapdex/indexer/orchestrator.py`
 - Create: `D:/project_something/tests/indexer/test_orchestrator.py`
 
 Orchestrator responsibilities:
@@ -2338,8 +2338,8 @@ Create `tests/indexer/test_orchestrator.py`:
 import sqlite3
 from pathlib import Path
 
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import open_store
 
 
 def test_full_reindex_populates_files_symbols(tiny_repo_path: Path, tmp_db_path: Path):
@@ -2400,7 +2400,7 @@ Expected: 3 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 15.3: Implement orchestrator**
 
-Create `src/repolens/indexer/orchestrator.py`:
+Create `src/yapdex/indexer/orchestrator.py`:
 
 ```python
 """Drive a full repo reindex: walk → pool-parse → batched DB write."""
@@ -2410,17 +2410,17 @@ import multiprocessing as mp
 import os
 from pathlib import Path
 
-from repolens.indexer.pipeline import index_one_file
-from repolens.parsers.base import ParseResult
-from repolens.store.connection import open_store
-from repolens.store.writes import (
+from yapdex.indexer.pipeline import index_one_file
+from yapdex.parsers.base import ParseResult
+from yapdex.store.connection import open_store
+from yapdex.store.writes import (
     insert_call,
     insert_file,
     insert_import,
     insert_symbol,
     set_meta,
 )
-from repolens.walker.walker import walk_repo
+from yapdex.walker.walker import walk_repo
 
 
 def _pool_worker(args: tuple[str, str, str]) -> ParseResult:
@@ -2522,7 +2522,7 @@ Expected: 3 passed.
 - [ ] **Step 15.5: Commit**
 
 ```bash
-git add src/repolens/indexer/orchestrator.py tests/indexer/test_orchestrator.py
+git add src/yapdex/indexer/orchestrator.py tests/indexer/test_orchestrator.py
 git commit -m "feat(indexer): full_reindex orchestrator with two-phase write"
 ```
 
@@ -2531,13 +2531,13 @@ git commit -m "feat(indexer): full_reindex orchestrator with two-phase write"
 ## Task 16: CLI scaffolding + `version`
 
 **Files:**
-- Create: `D:/project_something/src/repolens/cli/__init__.py`
-- Create: `D:/project_something/src/repolens/cli/main.py`
-- Create: `D:/project_something/src/repolens/cli/version.py`
+- Create: `D:/project_something/src/yapdex/cli/__init__.py`
+- Create: `D:/project_something/src/yapdex/cli/main.py`
+- Create: `D:/project_something/src/yapdex/cli/version.py`
 
-- [ ] **Step 16.1: Create `src/repolens/cli/__init__.py`** (empty)
+- [ ] **Step 16.1: Create `src/yapdex/cli/__init__.py`** (empty)
 
-- [ ] **Step 16.2: Create `src/repolens/cli/main.py`**
+- [ ] **Step 16.2: Create `src/yapdex/cli/main.py`**
 
 ```python
 """click root group."""
@@ -2545,71 +2545,71 @@ from __future__ import annotations
 
 import click
 
-from repolens import __version__
+from yapdex import __version__
 
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
-@click.version_option(__version__, prog_name="repolens")
+@click.version_option(__version__, prog_name="yapdex")
 def cli() -> None:
-    """repolens — local-first MCP code index."""
+    """yapdex — local-first MCP code index."""
 
 
 # Subcommands register themselves below.
-from repolens.cli.version import register as _register_version  # noqa: E402
+from yapdex.cli.version import register as _register_version  # noqa: E402
 
 _register_version(cli)
 ```
 
-- [ ] **Step 16.3: Create `src/repolens/cli/version.py`**
+- [ ] **Step 16.3: Create `src/yapdex/cli/version.py`**
 
 ```python
-"""`repolens version` — print version info."""
+"""`yapdex version` — print version info."""
 from __future__ import annotations
 
 import click
 
-from repolens import __version__
-from repolens.store.schema import SCHEMA_VERSION
+from yapdex import __version__
+from yapdex.store.schema import SCHEMA_VERSION
 
 
 def register(group: click.Group) -> None:
     @group.command()
     def version() -> None:
-        """Print repolens version + schema version."""
-        click.echo(f"repolens {__version__}")
+        """Print yapdex version + schema version."""
+        click.echo(f"yapdex {__version__}")
         click.echo(f"schema_version {SCHEMA_VERSION}")
 ```
 
 - [ ] **Step 16.4: Smoke-test the CLI**
 
-Run: `python -m repolens version`
+Run: `python -m yapdex version`
 Expected:
 ```
-repolens 0.0.1
+yapdex 0.0.1
 schema_version 1
 ```
 
-Run: `python -m repolens --help`
+Run: `python -m yapdex --help`
 Expected: top-level help with `version` listed under Commands.
 
 - [ ] **Step 16.5: Commit**
 
 ```bash
-git add src/repolens/cli/__init__.py src/repolens/cli/main.py src/repolens/cli/version.py
-git commit -m "feat(cli): click skeleton + 'repolens version'"
+git add src/yapdex/cli/__init__.py src/yapdex/cli/main.py src/yapdex/cli/version.py
+git commit -m "feat(cli): click skeleton + 'yapdex version'"
 ```
 
 ---
 
-## Task 17: `repolens init` command
+## Task 17: `yapdex init` command
 
 **Files:**
-- Create: `D:/project_something/src/repolens/cli/init.py`
-- Modify: `D:/project_something/src/repolens/cli/main.py`
+- Create: `D:/project_something/src/yapdex/cli/init.py`
+- Modify: `D:/project_something/src/yapdex/cli/main.py`
 - Create: `D:/project_something/tests/cli/__init__.py`
 - Create: `D:/project_something/tests/cli/test_init.py`
 
-`repolens init` runs in the current directory (or `--repo PATH`), reads HEAD commit (errors if not a git repo), runs `full_reindex` into `<repo>/.repolens/index.db`, prints a summary.
+`yapdex init` runs in the current directory (or `--repo PATH`), reads HEAD commit (errors if not a git repo), runs `full_reindex` into `<repo>/.yapdex/index.db`, prints a summary.
 
 Git-hook installation is **deferred to Plan 02**. Plan 01 ships init that ONLY builds the index.
 
@@ -2626,7 +2626,7 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
+from yapdex.cli.main import cli
 
 
 def _git_init_repo(target: Path) -> None:
@@ -2646,7 +2646,7 @@ def test_init_builds_index_db(tiny_repo_path: Path, tmp_path: Path):
     runner = CliRunner()
     result = runner.invoke(cli, ["init", "--repo", str(work)])
     assert result.exit_code == 0, result.output
-    assert (work / ".repolens" / "index.db").exists()
+    assert (work / ".yapdex" / "index.db").exists()
     assert "files indexed" in result.output
 
 
@@ -2662,10 +2662,10 @@ def test_init_errors_on_non_git_dir(tmp_path: Path):
 Run: `pytest tests/cli/test_init.py -v`
 Expected: 2 errors / `ModuleNotFoundError` (init module missing).
 
-- [ ] **Step 17.4: Create `src/repolens/cli/init.py`**
+- [ ] **Step 17.4: Create `src/yapdex/cli/init.py`**
 
 ```python
-"""`repolens init` — build the L1 index."""
+"""`yapdex init` — build the L1 index."""
 from __future__ import annotations
 
 import time
@@ -2673,9 +2673,9 @@ from pathlib import Path
 
 import click
 
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
-from repolens.util.git import head_commit_hash
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import open_store
+from yapdex.util.git import head_commit_hash
 
 
 def register(group: click.Group) -> None:
@@ -2692,7 +2692,7 @@ def register(group: click.Group) -> None:
                 f"{repo_path} is not a git repository (or has no commits)."
             )
 
-        db_path = repo_path / ".repolens" / "index.db"
+        db_path = repo_path / ".yapdex" / "index.db"
         click.echo(f"Indexing {repo_path} @ {commit[:12]}...")
 
         t0 = time.monotonic()
@@ -2714,7 +2714,7 @@ def register(group: click.Group) -> None:
 
 - [ ] **Step 17.5: Wire init into main**
 
-Edit `src/repolens/cli/main.py`. Replace its current contents with:
+Edit `src/yapdex/cli/main.py`. Replace its current contents with:
 
 ```python
 """click root group."""
@@ -2722,17 +2722,17 @@ from __future__ import annotations
 
 import click
 
-from repolens import __version__
+from yapdex import __version__
 
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
-@click.version_option(__version__, prog_name="repolens")
+@click.version_option(__version__, prog_name="yapdex")
 def cli() -> None:
-    """repolens — local-first MCP code index."""
+    """yapdex — local-first MCP code index."""
 
 
-from repolens.cli.init import register as _register_init  # noqa: E402
-from repolens.cli.version import register as _register_version  # noqa: E402
+from yapdex.cli.init import register as _register_init  # noqa: E402
+from yapdex.cli.version import register as _register_version  # noqa: E402
 
 _register_version(cli)
 _register_init(cli)
@@ -2747,7 +2747,7 @@ Expected: 2 passed.
 
 Run from `D:/project_something`:
 ```bash
-python -m repolens init --repo tests/fixtures/tiny_python_repo
+python -m yapdex init --repo tests/fixtures/tiny_python_repo
 ```
 
 Expected: error about not a git repo (the fixture isn't tracked as its own repo). This is correct; it confirms the guard works.
@@ -2755,31 +2755,31 @@ Expected: error about not a git repo (the fixture isn't tracked as its own repo)
 - [ ] **Step 17.8: Commit**
 
 ```bash
-git add src/repolens/cli/init.py src/repolens/cli/main.py tests/cli/
-git commit -m "feat(cli): 'repolens init' builds .repolens/index.db"
+git add src/yapdex/cli/init.py src/yapdex/cli/main.py tests/cli/
+git commit -m "feat(cli): 'yapdex init' builds .yapdex/index.db"
 ```
 
 ---
 
-## Task 18: `repolens doctor` (minimal)
+## Task 18: `yapdex doctor` (minimal)
 
 **Files:**
-- Create: `D:/project_something/src/repolens/cli/doctor.py`
-- Modify: `D:/project_something/src/repolens/cli/main.py`
+- Create: `D:/project_something/src/yapdex/cli/doctor.py`
+- Modify: `D:/project_something/src/yapdex/cli/main.py`
 
 `doctor` reports schema version, last indexed commit, file count, recent error count. Surfaces errors stored in the `errors` table.
 
-- [ ] **Step 18.1: Create `src/repolens/cli/doctor.py`**
+- [ ] **Step 18.1: Create `src/yapdex/cli/doctor.py`**
 
 ```python
-"""`repolens doctor` — surface index health + recent errors."""
+"""`yapdex doctor` — surface index health + recent errors."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import click
 
-from repolens.store.connection import open_store
+from yapdex.store.connection import open_store
 
 
 def register(group: click.Group) -> None:
@@ -2789,10 +2789,10 @@ def register(group: click.Group) -> None:
     def doctor(repo: str) -> None:
         """Report index health and recent errors."""
         repo_path = Path(repo).resolve()
-        db_path = repo_path / ".repolens" / "index.db"
+        db_path = repo_path / ".yapdex" / "index.db"
         if not db_path.exists():
             raise click.ClickException(
-                f"no index at {db_path} — run 'repolens init' first."
+                f"no index at {db_path} — run 'yapdex init' first."
             )
         conn = open_store(db_path)
         try:
@@ -2826,7 +2826,7 @@ def register(group: click.Group) -> None:
 
 - [ ] **Step 18.2: Wire doctor into main**
 
-Edit `src/repolens/cli/main.py`. Add the doctor import and registration:
+Edit `src/yapdex/cli/main.py`. Add the doctor import and registration:
 
 ```python
 """click root group."""
@@ -2834,18 +2834,18 @@ from __future__ import annotations
 
 import click
 
-from repolens import __version__
+from yapdex import __version__
 
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
-@click.version_option(__version__, prog_name="repolens")
+@click.version_option(__version__, prog_name="yapdex")
 def cli() -> None:
-    """repolens — local-first MCP code index."""
+    """yapdex — local-first MCP code index."""
 
 
-from repolens.cli.doctor import register as _register_doctor  # noqa: E402
-from repolens.cli.init import register as _register_init  # noqa: E402
-from repolens.cli.version import register as _register_version  # noqa: E402
+from yapdex.cli.doctor import register as _register_doctor  # noqa: E402
+from yapdex.cli.init import register as _register_init  # noqa: E402
+from yapdex.cli.version import register as _register_version  # noqa: E402
 
 _register_version(cli)
 _register_init(cli)
@@ -2854,14 +2854,14 @@ _register_doctor(cli)
 
 - [ ] **Step 18.3: Smoke-test**
 
-Run: `python -m repolens doctor --help`
+Run: `python -m yapdex doctor --help`
 Expected: help text appears.
 
 - [ ] **Step 18.4: Commit**
 
 ```bash
-git add src/repolens/cli/doctor.py src/repolens/cli/main.py
-git commit -m "feat(cli): 'repolens doctor' reports schema, files, errors"
+git add src/yapdex/cli/doctor.py src/yapdex/cli/main.py
+git commit -m "feat(cli): 'yapdex doctor' reports schema, files, errors"
 ```
 
 ---
@@ -2881,7 +2881,7 @@ This is the gate that says Plan 01 is shippable: the full `init → query` loop 
 Create `tests/integration/test_first_index_e2e.py`:
 
 ```python
-"""End-to-end: clone fixture → git init → repolens init → query SQLite directly."""
+"""End-to-end: clone fixture → git init → yapdex init → query SQLite directly."""
 from __future__ import annotations
 
 import shutil
@@ -2891,8 +2891,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
-from repolens.store.connection import open_store
+from yapdex.cli.main import cli
+from yapdex.store.connection import open_store
 
 
 def _git_init_with_commit(target: Path) -> str:
@@ -2918,7 +2918,7 @@ def test_init_then_query(tiny_repo_path: Path, tmp_path: Path):
     result = runner.invoke(cli, ["init", "--repo", str(work)])
     assert result.exit_code == 0, result.output
 
-    db = work / ".repolens" / "index.db"
+    db = work / ".yapdex" / "index.db"
     assert db.exists()
 
     conn = open_store(db)
@@ -2997,8 +2997,8 @@ Expected: all tests pass (target: ~50+ tests across unit + integration).
 
 - [ ] **Step 19.5: Run the full suite with coverage**
 
-Run: `pytest --cov=src/repolens --cov-report=term-missing`
-Expected: coverage on `src/repolens/store`, `walker`, `parsers`, `resolver`, `indexer`, `util`, `cli` is >85%. (If lower, add tests for uncovered branches before considering Plan 01 done.)
+Run: `pytest --cov=src/yapdex --cov-report=term-missing`
+Expected: coverage on `src/yapdex/store`, `walker`, `parsers`, `resolver`, `indexer`, `util`, `cli` is >85%. (If lower, add tests for uncovered branches before considering Plan 01 done.)
 
 - [ ] **Step 19.6: Run ruff**
 
@@ -3024,7 +3024,7 @@ git commit -m "test: end-to-end integration test for full init+query loop"
 Replace `D:/project_something/README.md` contents with:
 
 ```markdown
-# repolens
+# yapdex
 
 Local-first MCP server that gives AI agents a token-efficient semantic codebase index.
 
@@ -3045,20 +3045,20 @@ pytest                                                # full suite should pass
 
 ```bash
 cd /path/to/your/python/repo
-python -m repolens init       # builds .repolens/index.db
-python -m repolens doctor     # reports stats
+python -m yapdex init       # builds .yapdex/index.db
+python -m yapdex doctor     # reports stats
 ```
 
 ## Roadmap
 
 | Plan | Status | Description |
 |---|---|---|
-| 01 — L1 indexer foundation | done | `repolens init` builds a queryable SQLite index |
+| 01 — L1 indexer foundation | done | `yapdex init` builds a queryable SQLite index |
 | 02 — Incremental reindex + git hooks | upcoming | diff-driven updates |
 | 03 — MCP server + 7 tools | upcoming | AI consumption surface |
 | 04 — L2 lazy semantic cache + delta computer | upcoming | Ollama-backed summaries |
 | 05 — L3 embeddings (opt-in) | upcoming | conceptual queries |
-| 06 — `repolens-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
+| 06 — `yapdex-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
 | 07 — Polish + docs + demo | upcoming | publish + market |
 
 ## License
@@ -3080,10 +3080,10 @@ git commit -m "docs: README with install + roadmap after Plan 01"
 After Task 20, you should have:
 - 20 tasks completed, ~80–100 commits.
 - Full test suite passing (unit + integration).
-- `python -m repolens init` working on a real git-tracked Python repo.
+- `python -m yapdex init` working on a real git-tracked Python repo.
 - Coverage > 85% on the code we added.
 - `ruff check` clean.
 
-**What ships at end of Plan 01:** a CLI tool that, given any git-tracked Python repository, builds a SQLite index of every function/class/method with content-hashed identity, resolved call edges, and full provenance (file/byte-range/commit). The MCP surface, incremental updates, semantic cache, embeddings, and benchmark are subsequent plans — but Plan 01's output is already independently useful (you can answer "what calls X?" directly via `sqlite3 .repolens/index.db`).
+**What ships at end of Plan 01:** a CLI tool that, given any git-tracked Python repository, builds a SQLite index of every function/class/method with content-hashed identity, resolved call edges, and full provenance (file/byte-range/commit). The MCP surface, incremental updates, semantic cache, embeddings, and benchmark are subsequent plans — but Plan 01's output is already independently useful (you can answer "what calls X?" directly via `sqlite3 .yapdex/index.db`).
 
 **What's deferred:** all git-hook installation logic (Plan 02), all MCP code (Plan 03), all LLM/Ollama usage (Plan 04), all embeddings (Plan 05).

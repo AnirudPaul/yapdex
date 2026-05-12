@@ -1,6 +1,6 @@
-# repolens-bench
+# yapdex-bench
 
-Reproducible token-efficiency benchmark comparing repolens vs grep + aider
+Reproducible token-efficiency benchmark comparing yapdex vs grep + aider
 on hand-written questions across real Python codebases.
 
 ## Prerequisites
@@ -12,10 +12,10 @@ on hand-written questions across real Python codebases.
 ## Run it
 
 ```bash
-cd <repolens repo root>
+cd <yapdex repo root>
 python benchmarks/setup_repos.py     # one-time: clone external repos at frozen SHAs
-python -m repolens bench             # run all questions × all runners
-python -m repolens bench --runners grep,repolens  # subset
+python -m yapdex bench             # run all questions × all runners
+python -m yapdex bench --runners grep,yapdex  # subset
 ```
 
 Results land in `benchmarks/results/YYYY-MM-DD-<sha>.{md,json}`.
@@ -24,5 +24,5 @@ Results land in `benchmarks/results/YYYY-MM-DD-<sha>.{md,json}`.
 
 - `claude-code` runner — requires `ANTHROPIC_API_KEY`. The stub raises with
   a clear message; subclass `ClaudeCodeRunner` in your own fork to enable.
-- No "warm cache" pre-pass. `repolens warm` is a separate command; if you
-  want L2-populated numbers, run it before `repolens bench`.
+- No "warm cache" pre-pass. `yapdex warm` is a separate command; if you
+  want L2-populated numbers, run it before `yapdex bench`.

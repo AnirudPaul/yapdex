@@ -1,4 +1,4 @@
-# repolens — Design Document
+# yapdex — Design Document
 
 **Date:** 2026-05-10
 **Status:** Approved (awaiting user review of written spec)
@@ -9,13 +9,13 @@
 
 ## 1. Overview
 
-**repolens** is an open-source, local-first MCP server that gives AI agents **stateful understanding of a codebase across commits**. Every existing AI-coding tool re-discovers the codebase from scratch on each query; repolens lets the AI carry a cursor and ask "what changed since I last looked?" — and gets a structurally compressed delta instead of a re-scan. It also exposes a layered structural+semantic index for cheap structural lookups, and ships with a reproducible benchmark (`repolens-bench`).
+**yapdex** is an open-source, local-first MCP server that gives AI agents **stateful understanding of a codebase across commits**. Every existing AI-coding tool re-discovers the codebase from scratch on each query; yapdex lets the AI carry a cursor and ask "what changed since I last looked?" — and gets a structurally compressed delta instead of a re-scan. It also exposes a layered structural+semantic index for cheap structural lookups, and ships with a reproducible benchmark (`yapdex-bench`).
 
 ### 1.1 Why this exists
 
-The flagship problem repolens solves: **AI agents have no memory of a codebase across queries.** Each invocation pays the full cost of rediscovery — agentic grep walks the repo again; embedding tools rebuild context per question. There is no protocol by which an agent says "I last looked at this repo at commit `abc`; tell me what's relevant since then."
+The flagship problem yapdex solves: **AI agents have no memory of a codebase across queries.** Each invocation pays the full cost of rediscovery — agentic grep walks the repo again; embedding tools rebuild context per question. There is no protocol by which an agent says "I last looked at this repo at commit `abc`; tell me what's relevant since then."
 
-repolens is the protocol. The `changes_since(commit)` tool is the flagship — it returns a tiny structural delta (renamed symbols, new edges, changed signatures) instead of a multi-thousand-token text diff.
+yapdex is the protocol. The `changes_since(commit)` tool is the flagship — it returns a tiny structural delta (renamed symbols, new edges, changed signatures) instead of a multi-thousand-token text diff.
 
 The supporting architecture earns its keep by serving that flagship and a small set of cheap structural queries. Existing AI-coding tools conflate two distinct kinds of code information into a single retrieval mechanism:
 
@@ -24,17 +24,17 @@ The supporting architecture earns its keep by serving that flagship and a small 
 
 Embedding-based tools (Cursor, Continue, Cody) handle semantic well but are wrong on structural questions. AST/grep-based tools (aider, ctags) handle structural well but are blind to semantic. Agentic-grep (Claude Code default) gets both but pays full token cost on every query, every time.
 
-repolens separates the two layers, routes queries to the right one, and adds a third dimension nobody else does: **time** (stateful cursors, structural deltas).
+yapdex separates the two layers, routes queries to the right one, and adds a third dimension nobody else does: **time** (stateful cursors, structural deltas).
 
 ### 1.2 In scope for v1
 
 - stdio MCP server exposing 7 specialized tools (the flagship being `changes_since`)
 - Polyglot tree-sitter syntactic index (functions, classes, imports — for any tree-sitter-supported language)
 - Deep semantic index for **Python only** (resolved call graph, cross-file symbol resolution via Jedi — best-effort, fail-soft, see §2.4 cost cap)
-- Git-hook driven incremental updates + manual `repolens reindex`
+- Git-hook driven incremental updates + manual `yapdex reindex`
 - L2 lazy semantic cache with **constrained role-tag enum** (see §2.2)
 - `conceptual` query backed by **SQLite FTS5 + role-tag JOIN** (keyword-fuzzy; no embeddings in v1)
-- `repolens-bench` — adversarial, pre-registered, tokens-per-correct benchmark, runnable locally via Ollama
+- `yapdex-bench` — adversarial, pre-registered, tokens-per-correct benchmark, runnable locally via Ollama
 - Local SQLite-backed index, no daemon, no cloud, no API keys required
 - Tested against Claude Code + Claude Desktop; documented for any spec-compliant MCP client
 
@@ -46,14 +46,14 @@ repolens separates the two layers, routes queries to the right one, and adds a t
 - Cloud sync, multi-user, auth, hosted version
 - IDE plugins (Cursor, VS Code) — MCP is the only integration surface
 - Cross-repo indexing (one repo at a time)
-- Edit / write / execute tools — repolens is read-only
+- Edit / write / execute tools — yapdex is read-only
 - Premium tier or paid features (project is OSS, MIT, no monetization plan)
 - **L3 embeddings — cut from v1.** The structural-delta + content-hashed L2 + FTS5 conceptual lookup are the differentiators; embeddings add scope and dependencies without serving the flagship story. Move to v2 if benchmark shows clear gap on conceptual queries.
 
 ### 1.4 Success criteria (gates v1 ship)
 
 - All unit + integration tests pass
-- `repolens-bench` runs end-to-end on all 4 fixture repos, all 4 baseline tools
+- `yapdex-bench` runs end-to-end on all 4 fixture repos, all 4 baseline tools
 - **Tokens-per-correct-answer** (primary metric — see §8.4):
   - On `delta` category: **≥ 50× better** than every baseline (this is the flagship; the moat lives here)
   - On `pinpoint` and `compositional` categories: **≥ 5× better** than every baseline
@@ -61,11 +61,11 @@ repolens separates the two layers, routes queries to the right one, and adds a t
 - **Accuracy** (regex-judged):
   - Structural categories (`pinpoint`, `compositional`, `delta`): **≥ Claude Code**
   - Conceptual category: **≥ 90% of Claude Code accuracy** (we accept losing some recall for the L3 cut)
-- The benchmark report **publishes the categories where repolens loses** — honesty is a credibility multiplier
+- The benchmark report **publishes the categories where yapdex loses** — honesty is a credibility multiplier
 - First-index time on a 5k-file repo < 60s
 - Incremental reindex on a 20-file commit < 1s
 - No crashes on a "torture test" repo (intentionally malformed Python, deeply nested, circular imports)
-- Adversarial-question subset (≥ 30% of bench questions; see §8.5) shows repolens degrading gracefully — never silently wrong
+- Adversarial-question subset (≥ 30% of bench questions; see §8.5) shows yapdex degrading gracefully — never silently wrong
 
 ---
 
@@ -75,11 +75,11 @@ repolens separates the two layers, routes queries to the right one, and adds a t
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│  repolens CLI                                           │
-│  ├── repolens init      (set up git hooks, build index) │
-│  ├── repolens reindex   (full or incremental)           │
-│  ├── repolens serve     (start MCP stdio server)        │
-│  └── repolens bench     (run repolens-bench)            │
+│  yapdex CLI                                           │
+│  ├── yapdex init      (set up git hooks, build index) │
+│  ├── yapdex reindex   (full or incremental)           │
+│  ├── yapdex serve     (start MCP stdio server)        │
+│  └── yapdex bench     (run yapdex-bench)            │
 └─────────────────────────────────────────────────────────┘
                           │
         ┌─────────────────┼─────────────────┐
@@ -135,7 +135,7 @@ repolens separates the two layers, routes queries to the right one, and adds a t
     "confidence": 0.82
   }
   ```
-- **`role_tags` are drawn from a closed enum**, not freeform. v1 enum (~30 values, source of truth in `repolens.constants.ROLE_TAGS`):
+- **`role_tags` are drawn from a closed enum**, not freeform. v1 enum (~30 values, source of truth in `yapdex.constants.ROLE_TAGS`):
   ```
   auth, authz, validator, parser, serializer, formatter,
   http_handler, route_handler, middleware, cli_command,
@@ -153,11 +153,11 @@ repolens separates the two layers, routes queries to the right one, and adds a t
 
 #### L3 — Embedding Index (deferred to v2)
 
-Cut from v1. Reasoning: the structural-delta + content-hashed L2 + FTS5 conceptual lookup are the differentiators; embeddings add scope and a model dependency without serving the flagship story. If `repolens-bench` shows a meaningful gap on conceptual queries vs. embedding-based baselines, we add L3 in v2.
+Cut from v1. Reasoning: the structural-delta + content-hashed L2 + FTS5 conceptual lookup are the differentiators; embeddings add scope and a model dependency without serving the flagship story. If `yapdex-bench` shows a meaningful gap on conceptual queries vs. embedding-based baselines, we add L3 in v2.
 
 ### 2.3 Why two layers, not one
 
-| Property | Embeddings-only (Cursor) | AST-only (aider) | Agentic grep (Claude Code) | repolens (L1+L2) |
+| Property | Embeddings-only (Cursor) | AST-only (aider) | Agentic grep (Claude Code) | yapdex (L1+L2) |
 |---|---|---|---|---|
 | Structural correctness | Low | High | High | High |
 | Semantic recall | High | Low | High | Medium (FTS5; lower than embeddings) |
@@ -320,9 +320,9 @@ Includes top-level packages, public surface, framework signals (FastAPI / Django
 
 - **All return types include `provenance`** — file, byte range, content hash, commit hash. AI can verify any claim.
 - **Token-stable output**: every response is bounded; `limit` is enforced server-side; summaries truncate at level boundaries (L1 ~10 tok, L2 ~60 tok). No surprise blowups.
-- **No `read_file` tool** — that's the host's job (Claude Code already has it). repolens is for *finding* and *understanding*, not raw IO.
+- **No `read_file` tool** — that's the host's job (Claude Code already has it). yapdex is for *finding* and *understanding*, not raw IO.
 - **No `search_text` tool** — grep is the host's job. We provide what grep can't.
-- **No write/edit/execute tools** — repolens is read-only. Edits go through the host.
+- **No write/edit/execute tools** — yapdex is read-only. Edits go through the host.
 
 ### 3.9 Session cursor (client-side, stateless server)
 
@@ -332,13 +332,13 @@ The AI passes `last_commit_hash` (and optionally `seen_symbols[]`) on each call.
 
 ## 4. Data Flow
 
-### 4.1 Flow A — First Index (`repolens init`)
+### 4.1 Flow A — First Index (`yapdex init`)
 
 ```
 git repo @ HEAD
       │
       ▼
-File walker  ── respects .gitignore + .repolensignore
+File walker  ── respects .gitignore + .yapdexignore
       │       ── filters to tree-sitter-supported languages
       ▼
 Per-file pipeline (parallel via multiprocessing pool)
@@ -354,7 +354,7 @@ SQLite write (single transaction)
       ▼
 Install git hooks
   .git/hooks/post-commit, post-merge, post-checkout
-  each calls: repolens reindex
+  each calls: yapdex reindex
       │
       ▼
 index.db ready
@@ -363,7 +363,7 @@ index.db ready
 
 **Performance target:** 10k Python files → first index < 60s on a laptop.
 
-### 4.2 Flow B — Incremental update (`repolens reindex`, called by git hook)
+### 4.2 Flow B — Incremental update (`yapdex reindex`, called by git hook)
 
 ```
 git hook fires
@@ -400,7 +400,7 @@ INVALIDATE L2 entries where content_hash changed
 
 - **`git rebase` / `git reset`**: `post-checkout` hook detects commit jump backwards; if drift > 10 commits, or if content_hash mismatch on a sampled set of 5 random indexed files, fall back to full reindex.
 - **Files moved (R status)**: preserve symbol identity by content_hash where possible.
-- **Untracked / uncommitted files**: not indexed by default. `repolens reindex --include-dirty` opts in. Default-off keeps the model "the index reflects committed truth."
+- **Untracked / uncommitted files**: not indexed by default. `yapdex reindex --include-dirty` opts in. Default-off keeps the model "the index reflects committed truth."
 
 ### 4.3 Flow C — Query path (typical: `pinpoint`)
 
@@ -435,7 +435,7 @@ Truncate to limit, serialize JSON, return via MCP
 
 ## 5. Storage Schema
 
-SQLite database at `.repolens/index.db` (per-repo, gitignored by default). User can `rm -rf .repolens` to nuke and rebuild.
+SQLite database at `.yapdex/index.db` (per-repo, gitignored by default). User can `rm -rf .yapdex` to nuke and rebuild.
 
 ### 5.1 Tables
 
@@ -542,7 +542,7 @@ CREATE INDEX idx_commit_history_hash ON commit_history(commit_hash);
 
 -- (L3 embeddings table deferred to v2 — not present in v1 schema)
 
--- Errors log (surfaced to user via `repolens doctor`)
+-- Errors log (surfaced to user via `yapdex doctor`)
 CREATE TABLE errors (
     id INTEGER PRIMARY KEY,
     occurred_at INTEGER NOT NULL,
@@ -557,7 +557,7 @@ CREATE TABLE errors (
 
 - `meta.schema_version` is checked on every CLI command and MCP server start.
 - Migrations are versioned, additive-only where possible.
-- If migration fails, the user is prompted: `your index is from schema vN; please run 'repolens reindex --rebuild'`.
+- If migration fails, the user is prompted: `your index is from schema vN; please run 'yapdex reindex --rebuild'`.
 
 ---
 
@@ -569,14 +569,14 @@ CREATE TABLE errors (
 |---|---|
 | Malformed source file (parse error) | Skip file, log to `errors` table, continue. **Never abort indexing for one bad file.** |
 | Jedi resolution failure (cyclic import, missing module) | Record symbol with `resolution = 'partial'`, leave call edges empty. Better partial than missing. |
-| SQLite locked / corrupt | Surface to user with clear "run `repolens reindex --rebuild`" message. Don't silently retry. |
+| SQLite locked / corrupt | Surface to user with clear "run `yapdex reindex --rebuild`" message. Don't silently retry. |
 | L2 generation timeout (Ollama unreachable) | Return null summary, requeue with backoff. Index stays usable; only conceptual queries degrade. |
-| Git hook fails | **Non-blocking.** Print warning, never block the commit. User can `repolens reindex` manually. |
+| Git hook fails | **Non-blocking.** Print warning, never block the commit. User can `yapdex reindex` manually. |
 | MCP tool input fails pydantic validation | Return MCP-protocol error with field-level message. Don't crash the server. |
 | Schema migration needed | Auto-migrate on startup; on failure, prompt for `--rebuild`. |
 | First-index on huge repo runs out of memory | Stream-process files in batches; never load whole repo into memory. |
 
-**No silent failures, no swallowed exceptions.** Every error path either surfaces to user via clear message or writes to the `errors` table with full traceback. `repolens doctor` surfaces recent errors.
+**No silent failures, no swallowed exceptions.** Every error path either surfaces to user via clear message or writes to the `errors` table with full traceback. `yapdex doctor` surfaces recent errors.
 
 ---
 
@@ -597,7 +597,7 @@ Three test layers, mirroring the architecture.
   - `requests` (subset)
   - A small Flask app
   - A Click-based CLI
-- For each fixture: run `repolens init`, then run a fixed set of MCP tool calls, snapshot the JSON output, compare against committed expected output.
+- For each fixture: run `yapdex init`, then run a fixed set of MCP tool calls, snapshot the JSON output, compare against committed expected output.
 - **Incremental reindex test**: index at commit N, fast-forward to commit N+5, verify index byte-equal to a from-scratch index at N+5.
 
 ### 7.3 End-to-end (slow, manual + nightly CI)
@@ -611,7 +611,7 @@ Three test layers, mirroring the architecture.
 
 ---
 
-## 8. `repolens-bench`
+## 8. `yapdex-bench`
 
 The benchmark IS the marketing. Numbers must be reproducible, defensible, and demoable.
 
@@ -626,7 +626,7 @@ benchmarks/
 │   └── click_cli/              # ~20 files
 ├── questions.yaml              # ~30 hand-written questions
 ├── tools/                      # tool runners (one per baseline)
-│   ├── repolens_runner.py
+│   ├── yapdex_runner.py
 │   ├── claude_code_runner.py   # uses Claude Code CLI in headless mode
 │   ├── aider_runner.py         # uses aider with repo-map only
 │   └── grep_runner.py          # raw grep + file read
@@ -673,7 +673,7 @@ This penalizes both over-spending AND failing. A tool that uses 1k tokens but is
 #### Headline table (README)
 
 ```
-Question category    | grep   | aider  | claude-code | repolens
+Question category    | grep   | aider  | claude-code | yapdex
 ─────────────────────┼────────┼────────┼─────────────┼──────────
 pinpoint             |  17k/✓ |  4.1k/✓|  7.6k/✓     |  0.5k/✓
 compositional        |  66k/✓ | 24k/✓  | 35k/✓       |  3.7k/✓
@@ -694,14 +694,14 @@ To prevent "designed-for-our-tool" benchmark bias, ≥ 30% of questions must be 
 - **Multi-correct answers** — multiple acceptable symbols, must hit any one
 - **Negative-knowledge** — "is there code that does X?" where the answer is sometimes "no"
 - **Misleading keywords** — questions with words that match unrelated code (e.g. "find the validator" in a repo where `validate_*` functions are everywhere)
-- **Categories that hurt repolens** — questions designed to favor embedding-based or grep-based tools (we WANT to show where we lose)
+- **Categories that hurt yapdex** — questions designed to favor embedding-based or grep-based tools (we WANT to show where we lose)
 - **Pre-registration** — adversarial questions are committed BEFORE running the benchmark; the commit hash of `questions.yaml` appears in every results file. You cannot tweak questions after seeing scores.
 
 Sourcing: 50% written by us with adversarial intent, 50% from a `community-questions` directory that takes PRs (long-term — a v2 add).
 
 ### 8.6 "Where we lose" — published honestly
 
-Every benchmark report includes a `losses.md` section showing every category where repolens ranks worse than at least one baseline. This is published in the README, not buried. Examples of expected losses (until L3 lands):
+Every benchmark report includes a `losses.md` section showing every category where yapdex ranks worse than at least one baseline. This is published in the README, not buried. Examples of expected losses (until L3 lands):
 
 - **Conceptual queries with no shared keywords** — e.g. "find the part that decides if requests are throttled" against a codebase where the function is named `gate_traffic`. FTS5 misses; embeddings would catch.
 - **Questions about runtime behavior** — "what happens when the cache is full?" requires reading code, not retrieving symbols. Claude Code's agentic grep wins here.
@@ -713,7 +713,7 @@ Honesty is the credibility multiplier. Critics dismiss benchmarks where the auth
 
 - All four tools use the **same local model** (Ollama Qwen 2.5 7B by default) for fair comparison.
 - Frozen seeds, frozen repo commits, frozen question set, frozen `questions.yaml` commit hash.
-- `repolens bench --tool=repolens --repo=all` is one command, ~20 min on a laptop.
+- `yapdex bench --tool=yapdex --repo=all` is one command, ~20 min on a laptop.
 - Results committed to repo under `benchmarks/results/YYYY-MM-DD-<git-hash>.json`.
 - README + `losses.md` auto-update from latest committed result via a small generator script.
 
@@ -722,24 +722,24 @@ Honesty is the credibility multiplier. Critics dismiss benchmarks where the auth
 ## 9. CLI Surface
 
 ```
-repolens init                  # build first index, install git hooks
+yapdex init                  # build first index, install git hooks
   --no-hooks                   # skip git hook installation
 
-repolens reindex               # incremental
+yapdex reindex               # incremental
   --rebuild                    # full rebuild from scratch
   --include-dirty              # include uncommitted files
 
-repolens serve                 # start MCP stdio server
+yapdex serve                 # start MCP stdio server
   --enable=conceptual          # enable specific tools (otherwise all-on if available)
 
-repolens doctor                # surface errors, schema version, index stats
+yapdex doctor                # surface errors, schema version, index stats
 
-repolens bench                 # run repolens-bench
-  --tool={repolens,grep,aider,claude-code,all}
+yapdex bench                 # run yapdex-bench
+  --tool={yapdex,grep,aider,claude-code,all}
   --repo={name,all}
   --output=results/...
 
-repolens version               # version + schema version
+yapdex version               # version + schema version
 ```
 
 ---
@@ -748,13 +748,13 @@ repolens version               # version + schema version
 
 ### 10.1 The pitch (the one sentence)
 
-> *"Your AI agent forgets your codebase between queries. repolens gives it a commit-aware memory cursor — when it asks again, it gets a 50-token structural delta, not a full re-scan."*
+> *"Your AI agent forgets your codebase between queries. yapdex gives it a commit-aware memory cursor — when it asks again, it gets a 50-token structural delta, not a full re-scan."*
 
 This is the line that goes on the README hero, the demo GIF caption, and any HN/Twitter post. Everything else (token efficiency, layered index, FTS5 conceptual lookup) is supporting evidence for this one claim.
 
 ### 10.2 Open source, not SaaS
 
-repolens is MIT-licensed and has no monetization plan. Reasons:
+yapdex is MIT-licensed and has no monetization plan. Reasons:
 
 - **Local-first by architecture.** Index lives on the user's machine. There's no cloud workload to charge for.
 - **Self-hosting audience.** People configuring MCP servers will not pay for what they can `pip install`.
@@ -763,21 +763,21 @@ repolens is MIT-licensed and has no monetization plan. Reasons:
 
 ### 10.3 Strategic role
 
-repolens is a **distribution and credibility asset**, not a competing business. Its value to its author:
+yapdex is a **distribution and credibility asset**, not a competing business. Its value to its author:
 
 - Levels up indexing/MCP/LLM-tooling skills that transfer directly to PointyNuke's diff-driven scanning architecture.
 - Creates public credibility as a builder ("ships novel architecture") for PointyNuke fundraising and customer conversations.
 - Establishes presence in the AI-tooling community.
 
-The money path stays PointyNuke. repolens is the flywheel.
+The money path stays PointyNuke. yapdex is the flywheel.
 
 ### 10.4 What gets stars
 
 In ranked priority — the order we'd cut if we ran out of time:
 
-1. **The `changes_since` demo GIF.** A 30-second clip showing an AI burning 18k tokens to re-investigate a codebase after one commit, vs. repolens delivering the same understanding in 70 tokens. **This is the single most important marketing artifact.**
+1. **The `changes_since` demo GIF.** A 30-second clip showing an AI burning 18k tokens to re-investigate a codebase after one commit, vs. yapdex delivering the same understanding in 70 tokens. **This is the single most important marketing artifact.**
 2. **The benchmark numbers + `losses.md`.** Honesty about losses is what makes the wins credible.
-3. **A clean README with a fast install.** `pip install repolens && repolens init` working in under a minute.
+3. **A clean README with a fast install.** `pip install yapdex && yapdex init` working in under a minute.
 4. **The novel architectural story** (3 layers, content-hashed L2, query router) — earns the HN comment thread.
 
 Token-efficiency tables alone don't go viral; the delta GIF does.
@@ -794,7 +794,7 @@ Realistic solo: **6–8 weeks** for v1 with benchmark.
 | L2 lazy cache + structured-JSON generator | 1 week |
 | MCP server + 7 tools + router | 1–2 weeks |
 | Session cursor + structural-delta computer + commit_history | 1 week |
-| `repolens-bench` (4 runners, 30+ questions incl. adversarial, 4 repos) | 1–2 weeks |
+| `yapdex-bench` (4 runners, 30+ questions incl. adversarial, 4 repos) | 1–2 weeks |
 | Docs, README, demo GIF, hardening | 1 week |
 
 If anything blows past estimate, the cuts (in order) are:
@@ -810,13 +810,13 @@ The flagship `changes_since` and the L1 + L2 + benchmark are non-negotiable.
 
 Recorded here so they don't get lost; explicitly NOT v1 scope.
 
-- **L3 embeddings layer** — added if `repolens-bench` shows a meaningful gap on conceptual queries vs embedding-based baselines. Schema slot reserved (no embeddings table in v1; add when needed).
+- **L3 embeddings layer** — added if `yapdex-bench` shows a meaningful gap on conceptual queries vs embedding-based baselines. Schema slot reserved (no embeddings table in v1; add when needed).
 - Cross-language semantic indexing (Go, TypeScript, Rust)
 - Cross-repo / monorepo workspace indexing
 - Hosted team version with shared index
 - IDE-direct integrations (VS Code extension)
 - Advanced delta semantics (function-level diff trees, behavior-equivalence detection)
-- Community-contributed adversarial questions for `repolens-bench` (PR-driven `community-questions/` dir)
+- Community-contributed adversarial questions for `yapdex-bench` (PR-driven `community-questions/` dir)
 - Authoring interface — letting humans annotate L2 to override LLM-generated tags
 - Watch mode (file-watcher daemon) — explicitly punted out of v1
 - Expanding `ROLE_TAGS` enum — v1 ships with ~30; growing it via community PRs is a v2 governance question

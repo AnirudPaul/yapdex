@@ -1,24 +1,24 @@
-# repolens
+# yapdex
 
-> Local-first MCP server that gives AI agents a token-efficient, commit-aware semantic index of your codebase. Your agent forgets your code between queries; repolens gives it a memory cursor.
+> Local-first MCP server that gives AI agents a token-efficient, commit-aware semantic index of your codebase. Your agent forgets your code between queries; yapdex gives it a memory cursor.
 
 ## What it does
 
-repolens runs an MCP stdio server backed by a three-layer index:
+yapdex runs an MCP stdio server backed by a three-layer index:
 
-- **L1 — structural** (tree-sitter + Jedi): every function, class, import, and call edge in a SQLite database. Built by `repolens init`.
+- **L1 — structural** (tree-sitter + Jedi): every function, class, import, and call edge in a SQLite database. Built by `yapdex init`.
 - **L2 — lazy semantic cache** (Ollama-backed): per-symbol LLM summaries, role-tagged from a closed enum, generated on demand and content-hashed so they survive non-semantic edits.
 - **Structural delta computer**: `changes_since(commit)` returns a tiny structural diff — added/removed symbols, signature changes, content-hash renames, added/removed call edges. The agent re-queries this instead of re-scanning the codebase.
 
 Seven MCP tools for the agent: `pinpoint`, `callers`, `compositional`, `conceptual`, `changes_since`, `drill`, `repo_overview`.
 
-## The numbers — repolens vs grep, same model, same machine
+## The numbers — yapdex vs grep, same model, same machine
 
-Reproducible benchmark: 15 hand-written questions across `click @ 8.1.7` and repolens itself, both runners use the same local Ollama model under the same ReAct agent loop. Token counts are LLM-reported (Ollama's `prompt_eval_count` + `eval_count`); accuracy is regex/glob-judged against expected symbols + files.
+Reproducible benchmark: 15 hand-written questions across `click @ 8.1.7` and yapdex itself, both runners use the same local Ollama model under the same ReAct agent loop. Token counts are LLM-reported (Ollama's `prompt_eval_count` + `eval_count`); accuracy is regex/glob-judged against expected symbols + files.
 
 ### qwen2.5-coder:14b — recommended
 
-| Category | grep | repolens |
+| Category | grep | yapdex |
 |---|---|---|
 | compositional | 3935 tok (67%) | 6756 tok (33%) |
 | conceptual | 25533 tok (0%) | 11141 tok (40%) |
@@ -27,11 +27,11 @@ Reproducible benchmark: 15 hand-written questions across `click @ 8.1.7` and rep
 
 Snapshot: [`benchmarks/results/2026-05-12-6a9eb54-14b.md`](benchmarks/results/2026-05-12-6a9eb54-14b.md).
 
-**Tokens-per-correct: grep 10.2k vs repolens 5.1k — repolens is 2× more efficient overall.** It's also +48% more accurate on the same hardware (40% vs 27%). The win is concentrated in `conceptual` questions — grep can't answer any of them; repolens scores 40% at half the tokens. On `pinpoint` repolens wins on accuracy at near-identical cost. On `compositional` grep wins because regex search hits direct names; this is a real per-category loss and worth knowing before you adopt repolens.
+**Tokens-per-correct: grep 10.2k vs yapdex 5.1k — yapdex is 2× more efficient overall.** It's also +48% more accurate on the same hardware (40% vs 27%). The win is concentrated in `conceptual` questions — grep can't answer any of them; yapdex scores 40% at half the tokens. On `pinpoint` yapdex wins on accuracy at near-identical cost. On `compositional` grep wins because regex search hits direct names; this is a real per-category loss and worth knowing before you adopt yapdex.
 
 ### qwen2.5-coder:7b — honest small-model comparison
 
-| Category | grep | repolens |
+| Category | grep | yapdex |
 |---|---|---|
 | compositional | 4642 tok (0%) | 29843 tok (0%) |
 | conceptual | 9568 tok (0%) | 20857 tok (20%) |
@@ -40,33 +40,33 @@ Snapshot: [`benchmarks/results/2026-05-12-6a9eb54-14b.md`](benchmarks/results/20
 
 Snapshot: [`benchmarks/results/2026-05-12-6a9eb54-7b.md`](benchmarks/results/2026-05-12-6a9eb54-7b.md).
 
-At 7B, the indexer's value is muted: repolens still doubles grep's accuracy (27% vs 13%), but at 2.6× the token cost. The smaller model has less capacity to compose multi-tool reasoning. Recommendation: use a 14B-class model for production; 7B is functional for development but the structural indexing's payoff is smaller.
+At 7B, the indexer's value is muted: yapdex still doubles grep's accuracy (27% vs 13%), but at 2.6× the token cost. The smaller model has less capacity to compose multi-tool reasoning. Recommendation: use a 14B-class model for production; 7B is functional for development but the structural indexing's payoff is smaller.
 
 ### Reproduce
 
 ```bash
 ollama pull qwen2.5-coder:14b
 python benchmarks/setup_repos.py
-python -m repolens reindex --rebuild --repo .
-python -m repolens reindex --rebuild --repo benchmarks/repos/click
-python -m repolens bench --runners grep,repolens
+python -m yapdex reindex --rebuild --repo .
+python -m yapdex reindex --rebuild --repo benchmarks/repos/click
+python -m yapdex bench --runners grep,yapdex
 ```
 
-The full bench takes ~25-40 min on consumer hardware at 14B. Override the model with `REPOLENS_OLLAMA_MODEL=qwen2.5-coder:7b` to reproduce the 7B run.
+The full bench takes ~25-40 min on consumer hardware at 14B. Override the model with `YAPDEX_OLLAMA_MODEL=qwen2.5-coder:7b` to reproduce the 7B run.
 
 ## Install + quickstart
 
 ```bash
-git clone https://github.com/AnirudPaul/repolens.git
-cd repolens
+git clone https://github.com/AnirudPaul/yapdex.git
+cd yapdex
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -e ".[dev]"
 .venv/Scripts/python.exe -m pytest    # 255 tests, 1 skipped — should be green
 
 # Index your own repo:
 cd /path/to/your/python/repo
-python -m repolens init               # builds .repolens/index.db; installs git hooks
-python -m repolens serve              # MCP stdio server
+python -m yapdex init               # builds .yapdex/index.db; installs git hooks
+python -m yapdex serve              # MCP stdio server
 ```
 
 If Ollama is running with `qwen2.5-coder:14b` (or `:7b`) pulled, the L2 semantic cache populates lazily on demand. Without Ollama, L2-dependent MCP tools degrade gracefully — L1 (structural) still works.
@@ -76,9 +76,9 @@ If Ollama is running with `qwen2.5-coder:14b` (or `:7b`) pulled, the L2 semantic
 ```json
 {
   "mcpServers": {
-    "repolens": {
+    "yapdex": {
       "command": "/absolute/path/to/.venv/bin/python",
-      "args": ["-m", "repolens", "serve", "--repo", "/absolute/path/to/your/repo"]
+      "args": ["-m", "yapdex", "serve", "--repo", "/absolute/path/to/your/repo"]
     }
   }
 }
@@ -88,12 +88,12 @@ If Ollama is running with `qwen2.5-coder:14b` (or `:7b`) pulled, the L2 semantic
 
 | Plan | Status | Description |
 |---|---|---|
-| 01 — L1 indexer foundation | done | `repolens init` builds a queryable SQLite index |
+| 01 — L1 indexer foundation | done | `yapdex init` builds a queryable SQLite index |
 | 02 — Incremental reindex + git hooks | done | diff-driven updates, post-commit / post-merge / post-checkout hooks |
 | 03 — MCP server + 7 tools | done | FastMCP stdio server |
 | 04 — L2 lazy semantic cache | done | Ollama-backed summaries, closed role-tag enum |
 | 05 — Structural delta computer | done | rich `changes_since` with rename + signature detection |
-| 06 — repolens-bench | done | reproducible benchmark vs grep |
+| 06 — yapdex-bench | done | reproducible benchmark vs grep |
 | 07 — Launch polish | done | this release |
 
 ## Honest limitations (carried into v1)

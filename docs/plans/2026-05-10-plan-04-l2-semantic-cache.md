@@ -1,4 +1,4 @@
-# repolens — Plan 04: L2 Lazy Semantic Cache
+# yapdex — Plan 04: L2 Lazy Semantic Cache
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -27,7 +27,7 @@ This plan does NOT touch `changes_since` semantics. It still ships the file-leve
 ## File Structure (created or modified by this plan)
 
 ```
-src/repolens/
+src/yapdex/
 ├── store/
 │   ├── schema.py                  [MODIFIED] bump to v4; add semantic_cache, semantic_cache_fts, l2_queue
 │   ├── connection.py              [MODIFIED] register v3→v4 migration
@@ -49,7 +49,7 @@ src/repolens/
     │   └── repo_overview.py       [MODIFIED] framework_signals derived from aggregated role_tags
     └── app.py                     [MODIFIED] start L2 worker thread on serve
 └── cli/
-    └── warm.py                    [NEW] `repolens warm` — eagerly enqueue all symbols
+    └── warm.py                    [NEW] `yapdex warm` — eagerly enqueue all symbols
 
 tests/
 ├── store/
@@ -82,7 +82,7 @@ tests/
 ## Task 1: Constants — `ROLE_TAGS`, `SIDE_EFFECTS`, default Ollama config
 
 **Files:**
-- Create: `src/repolens/constants.py`
+- Create: `src/yapdex/constants.py`
 - Create: `tests/test_constants.py`
 
 The closed enum is the foundation — every prompt, validator, and SQL query downstream references it.
@@ -92,7 +92,7 @@ The closed enum is the foundation — every prompt, validator, and SQL query dow
 Create `tests/test_constants.py`:
 
 ```python
-from repolens.constants import (
+from yapdex.constants import (
     DEFAULT_OLLAMA_MODEL,
     DEFAULT_OLLAMA_URL,
     ROLE_TAGS,
@@ -138,7 +138,7 @@ Expected: 4 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 1.3: Implement**
 
-Create `src/repolens/constants.py`:
+Create `src/yapdex/constants.py`:
 
 ```python
 """Project-wide closed enums and default config values.
@@ -190,17 +190,17 @@ SIDE_EFFECTS: frozenset[str] = frozenset({
 })
 
 # Default Ollama HTTP endpoint and model. Override via env vars.
-# REPOLENS_OLLAMA_URL: full base URL, e.g. http://localhost:11434
-# REPOLENS_OLLAMA_MODEL: model identifier passed to Ollama, e.g. qwen2.5:7b
-DEFAULT_OLLAMA_URL: str = os.environ.get("REPOLENS_OLLAMA_URL", "http://localhost:11434")
-DEFAULT_OLLAMA_MODEL: str = os.environ.get("REPOLENS_OLLAMA_MODEL", "qwen2.5:7b")
+# YAPDEX_OLLAMA_URL: full base URL, e.g. http://localhost:11434
+# YAPDEX_OLLAMA_MODEL: model identifier passed to Ollama, e.g. qwen2.5:7b
+DEFAULT_OLLAMA_URL: str = os.environ.get("YAPDEX_OLLAMA_URL", "http://localhost:11434")
+DEFAULT_OLLAMA_MODEL: str = os.environ.get("YAPDEX_OLLAMA_MODEL", "qwen2.5:7b")
 ```
 
 - [ ] **Step 1.4: Run + verify pass**
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/test_constants.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/constants.py tests/test_constants.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/constants.py tests/test_constants.py
 ```
 
 Expected: 4 passed; ruff clean.
@@ -208,7 +208,7 @@ Expected: 4 passed; ruff clean.
 - [ ] **Step 1.5: Commit**
 
 ```bash
-git add src/repolens/constants.py tests/test_constants.py
+git add src/yapdex/constants.py tests/test_constants.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(constants): ROLE_TAGS / SIDE_EFFECTS enums + default Ollama config"
 ```
 
@@ -217,8 +217,8 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(constants): ROL
 ## Task 2: Schema v4 — `semantic_cache`, `semantic_cache_fts`, `l2_queue`
 
 **Files:**
-- Modify: `src/repolens/store/schema.py`
-- Modify: `src/repolens/store/connection.py`
+- Modify: `src/yapdex/store/schema.py`
+- Modify: `src/yapdex/store/connection.py`
 - Modify: `tests/store/test_schema.py`
 - Modify: `tests/store/test_connection.py`
 
@@ -320,7 +320,7 @@ Expected: 4 new failures.
 
 - [ ] **Step 2.3: Bump schema and add tables**
 
-In `src/repolens/store/schema.py`, change `SCHEMA_VERSION = 3` to `SCHEMA_VERSION = 4`. Insert these statements into `SCHEMA_STATEMENTS` IMMEDIATELY BEFORE the final `INSERT OR REPLACE INTO meta` line:
+In `src/yapdex/store/schema.py`, change `SCHEMA_VERSION = 3` to `SCHEMA_VERSION = 4`. Insert these statements into `SCHEMA_STATEMENTS` IMMEDIATELY BEFORE the final `INSERT OR REPLACE INTO meta` line:
 
 ```python
     """
@@ -355,7 +355,7 @@ In `src/repolens/store/schema.py`, change `SCHEMA_VERSION = 3` to `SCHEMA_VERSIO
 
 - [ ] **Step 2.4: Add v3→v4 migration**
 
-In `src/repolens/store/connection.py`, add the `3:` entry to `_MIGRATIONS` (alongside existing `1:` and `2:`):
+In `src/yapdex/store/connection.py`, add the `3:` entry to `_MIGRATIONS` (alongside existing `1:` and `2:`):
 
 ```python
     3: [
@@ -395,7 +395,7 @@ In `src/repolens/store/connection.py`, add the `3:` entry to `_MIGRATIONS` (alon
 ```bash
 .venv/Scripts/python.exe -m pytest tests/store -v
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/store tests/store
+.venv/Scripts/python.exe -m ruff check src/yapdex/store tests/store
 ```
 
 Expected: all green.
@@ -403,7 +403,7 @@ Expected: all green.
 - [ ] **Step 2.6: Commit**
 
 ```bash
-git add src/repolens/store/schema.py src/repolens/store/connection.py tests/store/test_schema.py tests/store/test_connection.py
+git add src/yapdex/store/schema.py src/yapdex/store/connection.py tests/store/test_schema.py tests/store/test_connection.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): schema v4 — semantic_cache + semantic_cache_fts + l2_queue (forward migration v3→v4)"
 ```
 
@@ -412,7 +412,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): schema 
 ## Task 3: Store helpers — `upsert_semantic_cache`, queue ops
 
 **Files:**
-- Modify: `src/repolens/store/writes.py`
+- Modify: `src/yapdex/store/writes.py`
 - Modify: `tests/store/test_writes.py`
 
 Five new helpers: upsert L2 entry, enqueue, dequeue, mark_failed, get_pending_count.
@@ -424,7 +424,7 @@ Append to `tests/store/test_writes.py`:
 ```python
 import json
 
-from repolens.store.writes import (
+from yapdex.store.writes import (
     dequeue_l2,
     enqueue_l2,
     get_l2_pending_count,
@@ -552,7 +552,7 @@ def test_dequeue_l2_drops_after_too_many_attempts(tmp_db_path: Path):
         for _ in range(5):
             mark_l2_failed(conn, content_hash="e" * 64, error="boom")
         # Still enqueued, but dequeue should not return it (attempts >= MAX_ATTEMPTS)
-        from repolens.store.writes import L2_MAX_ATTEMPTS
+        from yapdex.store.writes import L2_MAX_ATTEMPTS
         assert L2_MAX_ATTEMPTS == 5
         assert dequeue_l2(conn) is None
     finally:
@@ -581,7 +581,7 @@ def test_get_l2_pending_count(tmp_db_path: Path):
 
 Expected: 8 import errors / failures.
 
-- [ ] **Step 3.3: Append helpers to `src/repolens/store/writes.py`**
+- [ ] **Step 3.3: Append helpers to `src/yapdex/store/writes.py`**
 
 Append to the END of the file:
 
@@ -685,7 +685,7 @@ def get_l2_pending_count(conn: sqlite3.Connection) -> int:
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/store/test_writes.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/store tests/store
+.venv/Scripts/python.exe -m ruff check src/yapdex/store tests/store
 ```
 
 Expected: all green.
@@ -693,7 +693,7 @@ Expected: all green.
 - [ ] **Step 3.5: Commit**
 
 ```bash
-git add src/repolens/store/writes.py tests/store/test_writes.py
+git add src/yapdex/store/writes.py tests/store/test_writes.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): semantic_cache + l2_queue write helpers"
 ```
 
@@ -702,8 +702,8 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): semanti
 ## Task 4: Ollama HTTP client
 
 **Files:**
-- Create: `src/repolens/semantic/__init__.py` (empty)
-- Create: `src/repolens/semantic/ollama.py`
+- Create: `src/yapdex/semantic/__init__.py` (empty)
+- Create: `src/yapdex/semantic/ollama.py`
 - Create: `tests/semantic/__init__.py` (empty)
 - Create: `tests/semantic/test_ollama.py`
 
@@ -714,9 +714,9 @@ Thin wrapper over Ollama's `/api/generate` endpoint. Uses `httpx` (already a tra
 ```bash
 .venv/Scripts/python.exe -c "
 from pathlib import Path
-Path('src/repolens/semantic').mkdir(parents=True, exist_ok=True)
+Path('src/yapdex/semantic').mkdir(parents=True, exist_ok=True)
 Path('tests/semantic').mkdir(parents=True, exist_ok=True)
-Path('src/repolens/semantic/__init__.py').touch()
+Path('src/yapdex/semantic/__init__.py').touch()
 Path('tests/semantic/__init__.py').touch()
 "
 ```
@@ -731,7 +731,7 @@ import json
 import httpx
 import pytest
 
-from repolens.semantic.ollama import OllamaClient, OllamaError
+from yapdex.semantic.ollama import OllamaClient, OllamaError
 
 
 def _mock_transport(handler):
@@ -827,7 +827,7 @@ Expected: 6 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 4.4: Implement**
 
-Create `src/repolens/semantic/ollama.py`:
+Create `src/yapdex/semantic/ollama.py`:
 
 ```python
 """Thin Ollama HTTP client.
@@ -910,7 +910,7 @@ class OllamaClient:
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/semantic/test_ollama.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/semantic tests/semantic
+.venv/Scripts/python.exe -m ruff check src/yapdex/semantic tests/semantic
 ```
 
 Expected: 6 passed; ruff clean.
@@ -918,7 +918,7 @@ Expected: 6 passed; ruff clean.
 - [ ] **Step 4.6: Commit**
 
 ```bash
-git add src/repolens/semantic/__init__.py src/repolens/semantic/ollama.py tests/semantic/__init__.py tests/semantic/test_ollama.py
+git add src/yapdex/semantic/__init__.py src/yapdex/semantic/ollama.py tests/semantic/__init__.py tests/semantic/test_ollama.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(semantic): Ollama HTTP client with transport injection for tests"
 ```
 
@@ -927,7 +927,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(semantic): Olla
 ## Task 5: Prompt template + structured response parser
 
 **Files:**
-- Create: `src/repolens/semantic/prompt.py`
+- Create: `src/yapdex/semantic/prompt.py`
 - Create: `tests/semantic/test_prompt.py`
 
 Three concerns:
@@ -944,7 +944,7 @@ import json
 
 import pytest
 
-from repolens.semantic.prompt import (
+from yapdex.semantic.prompt import (
     L2Generation,
     PromptInputs,
     build_prompt,
@@ -1022,7 +1022,7 @@ Expected: 6 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 5.3: Implement**
 
-Create `src/repolens/semantic/prompt.py`:
+Create `src/yapdex/semantic/prompt.py`:
 
 ```python
 """LLM prompt builder + structured response parser for L2 cache entries."""
@@ -1033,7 +1033,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel
 
-from repolens.constants import ROLE_TAGS, SIDE_EFFECTS
+from yapdex.constants import ROLE_TAGS, SIDE_EFFECTS
 
 _PROMPT_TEMPLATE = """\
 Summarize this code symbol in JSON. Use ONLY the closed-enum values listed below
@@ -1136,7 +1136,7 @@ def parse_response(raw: str) -> L2Generation:
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/semantic/test_prompt.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/semantic tests/semantic
+.venv/Scripts/python.exe -m ruff check src/yapdex/semantic tests/semantic
 ```
 
 Expected: 6 passed; ruff clean.
@@ -1144,7 +1144,7 @@ Expected: 6 passed; ruff clean.
 - [ ] **Step 5.5: Commit**
 
 ```bash
-git add src/repolens/semantic/prompt.py tests/semantic/test_prompt.py
+git add src/yapdex/semantic/prompt.py tests/semantic/test_prompt.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(semantic): prompt builder + closed-enum response validator"
 ```
 
@@ -1153,7 +1153,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(semantic): prom
 ## Task 6: L2 generator — orchestrate prompt → LLM → cache write
 
 **Files:**
-- Create: `src/repolens/semantic/generator.py`
+- Create: `src/yapdex/semantic/generator.py`
 - Create: `tests/semantic/test_generator.py`
 
 `generate_for_symbol(conn, ollama_client, content_hash) -> bool`:
@@ -1177,19 +1177,19 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from repolens.indexer.orchestrator import full_reindex
-from repolens.semantic.generator import generate_for_symbol
-from repolens.semantic.ollama import OllamaError
-from repolens.store.connection import open_store
-from repolens.store.writes import enqueue_l2
-from repolens.util.git import head_commit_hash
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.semantic.generator import generate_for_symbol
+from yapdex.semantic.ollama import OllamaError
+from yapdex.store.connection import open_store
+from yapdex.store.writes import enqueue_l2
+from yapdex.util.git import head_commit_hash
 
 
 def _make_indexed_repo(git_python_repo) -> Path:
     repo = git_python_repo()
     full_reindex(
         repo_root=repo,
-        db_path=repo / ".repolens" / "index.db",
+        db_path=repo / ".yapdex" / "index.db",
         commit_hash=head_commit_hash(repo),
     )
     return repo
@@ -1197,7 +1197,7 @@ def _make_indexed_repo(git_python_repo) -> Path:
 
 def test_generate_for_symbol_writes_cache(git_python_repo):
     repo = _make_indexed_repo(git_python_repo)
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     conn = open_store(db)
     try:
         # Pick any indexed symbol's content_hash.
@@ -1238,7 +1238,7 @@ def test_generate_for_symbol_writes_cache(git_python_repo):
 
 def test_generate_for_symbol_unknown_hash_returns_false(git_python_repo):
     repo = _make_indexed_repo(git_python_repo)
-    conn = open_store(repo / ".repolens" / "index.db")
+    conn = open_store(repo / ".yapdex" / "index.db")
     try:
         ok = generate_for_symbol(
             conn, MagicMock(), content_hash="z" * 64, repo_root=repo,
@@ -1250,7 +1250,7 @@ def test_generate_for_symbol_unknown_hash_returns_false(git_python_repo):
 
 def test_generate_for_symbol_propagates_ollama_error(git_python_repo):
     repo = _make_indexed_repo(git_python_repo)
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     conn = open_store(db)
     try:
         row = conn.execute(
@@ -1277,7 +1277,7 @@ Expected: 3 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 6.3: Implement**
 
-Create `src/repolens/semantic/generator.py`:
+Create `src/yapdex/semantic/generator.py`:
 
 ```python
 """Generate an L2 cache entry for a single symbol."""
@@ -1287,9 +1287,9 @@ import sqlite3
 import time
 from pathlib import Path
 
-from repolens.semantic.ollama import OllamaClient
-from repolens.semantic.prompt import PromptInputs, build_prompt, parse_response
-from repolens.store.writes import mark_l2_done, upsert_semantic_cache
+from yapdex.semantic.ollama import OllamaClient
+from yapdex.semantic.prompt import PromptInputs, build_prompt, parse_response
+from yapdex.store.writes import mark_l2_done, upsert_semantic_cache
 
 
 def generate_for_symbol(
@@ -1360,7 +1360,7 @@ def generate_for_symbol(
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/semantic/test_generator.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/semantic tests/semantic
+.venv/Scripts/python.exe -m ruff check src/yapdex/semantic tests/semantic
 ```
 
 Expected: 3 passed; ruff clean.
@@ -1368,7 +1368,7 @@ Expected: 3 passed; ruff clean.
 - [ ] **Step 6.5: Commit**
 
 ```bash
-git add src/repolens/semantic/generator.py tests/semantic/test_generator.py
+git add src/yapdex/semantic/generator.py tests/semantic/test_generator.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(semantic): generate_for_symbol orchestrator (prompt → ollama → cache)"
 ```
 
@@ -1377,7 +1377,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(semantic): gene
 ## Task 7: L2 lookup API + lazy enqueue helper
 
 **Files:**
-- Create: `src/repolens/semantic/cache.py`
+- Create: `src/yapdex/semantic/cache.py`
 - Create: `tests/semantic/test_cache.py`
 
 Two read functions and one write helper:
@@ -1393,13 +1393,13 @@ Create `tests/semantic/test_cache.py`:
 import json
 import time
 
-from repolens.semantic.cache import (
+from yapdex.semantic.cache import (
     get_cached,
     lookup_many_or_enqueue,
     lookup_or_enqueue,
 )
-from repolens.store.connection import open_store
-from repolens.store.writes import upsert_semantic_cache
+from yapdex.store.connection import open_store
+from yapdex.store.writes import upsert_semantic_cache
 
 
 def _seed(conn, ch="a" * 64):
@@ -1489,7 +1489,7 @@ Expected: 5 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 7.3: Implement**
 
-Create `src/repolens/semantic/cache.py`:
+Create `src/yapdex/semantic/cache.py`:
 
 ```python
 """L2 cache read API + lazy enqueue helper."""
@@ -1499,7 +1499,7 @@ import json
 import sqlite3
 import time
 
-from repolens.store.writes import enqueue_l2
+from yapdex.store.writes import enqueue_l2
 
 
 def _row_to_entry(row) -> dict:
@@ -1571,7 +1571,7 @@ def lookup_many_or_enqueue(
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/semantic/test_cache.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/semantic tests/semantic
+.venv/Scripts/python.exe -m ruff check src/yapdex/semantic tests/semantic
 ```
 
 Expected: 5 passed; ruff clean.
@@ -1579,7 +1579,7 @@ Expected: 5 passed; ruff clean.
 - [ ] **Step 7.5: Commit**
 
 ```bash
-git add src/repolens/semantic/cache.py tests/semantic/test_cache.py
+git add src/yapdex/semantic/cache.py tests/semantic/test_cache.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(semantic): L2 cache lookup + lazy enqueue helpers"
 ```
 
@@ -1588,7 +1588,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(semantic): L2 c
 ## Task 8: Background worker thread
 
 **Files:**
-- Create: `src/repolens/semantic/worker.py`
+- Create: `src/yapdex/semantic/worker.py`
 - Create: `tests/semantic/test_worker.py`
 
 A daemon thread that drains the queue. Each iteration:
@@ -1609,21 +1609,21 @@ import time
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from repolens.indexer.orchestrator import full_reindex
-from repolens.semantic.worker import L2Worker
-from repolens.store.connection import open_store
-from repolens.store.writes import enqueue_l2
-from repolens.util.git import head_commit_hash
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.semantic.worker import L2Worker
+from yapdex.store.connection import open_store
+from yapdex.store.writes import enqueue_l2
+from yapdex.util.git import head_commit_hash
 
 
 def _seed_indexed_repo(git_python_repo) -> tuple[Path, str]:
     repo = git_python_repo()
     full_reindex(
         repo_root=repo,
-        db_path=repo / ".repolens" / "index.db",
+        db_path=repo / ".yapdex" / "index.db",
         commit_hash=head_commit_hash(repo),
     )
-    conn = open_store(repo / ".repolens" / "index.db")
+    conn = open_store(repo / ".yapdex" / "index.db")
     try:
         ch = conn.execute(
             "SELECT content_hash FROM symbols WHERE qualified_name='pkg.auth.authenticate'"
@@ -1637,7 +1637,7 @@ def _seed_indexed_repo(git_python_repo) -> tuple[Path, str]:
 
 def test_worker_drains_one_pending_entry(git_python_repo):
     repo, ch = _seed_indexed_repo(git_python_repo)
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
 
     client = MagicMock()
     client.generate_json.return_value = json.dumps({
@@ -1671,10 +1671,10 @@ def test_worker_drains_one_pending_entry(git_python_repo):
 
 
 def test_worker_marks_failure_on_ollama_error(git_python_repo):
-    from repolens.semantic.ollama import OllamaError
+    from yapdex.semantic.ollama import OllamaError
 
     repo, ch = _seed_indexed_repo(git_python_repo)
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
 
     client = MagicMock()
     client.generate_json.side_effect = OllamaError("boom")
@@ -1715,7 +1715,7 @@ Expected: 2 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 8.3: Implement**
 
-Create `src/repolens/semantic/worker.py`:
+Create `src/yapdex/semantic/worker.py`:
 
 ```python
 """Background daemon thread that drains the L2 queue."""
@@ -1725,10 +1725,10 @@ import logging
 import threading
 from pathlib import Path
 
-from repolens.semantic.generator import generate_for_symbol
-from repolens.semantic.ollama import OllamaClient, OllamaError
-from repolens.store.connection import open_store
-from repolens.store.writes import dequeue_l2, mark_l2_failed
+from yapdex.semantic.generator import generate_for_symbol
+from yapdex.semantic.ollama import OllamaClient, OllamaError
+from yapdex.store.connection import open_store
+from yapdex.store.writes import dequeue_l2, mark_l2_failed
 
 _log = logging.getLogger(__name__)
 
@@ -1749,7 +1749,7 @@ class L2Worker(threading.Thread):
         stop_event: threading.Event,
         idle_sleep_seconds: float = 0.5,
     ) -> None:
-        super().__init__(daemon=True, name="repolens-l2-worker")
+        super().__init__(daemon=True, name="yapdex-l2-worker")
         self._db_path = db_path
         self._repo_root = repo_root
         self._client = ollama_client
@@ -1790,7 +1790,7 @@ class L2Worker(threading.Thread):
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/semantic/test_worker.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/semantic tests/semantic
+.venv/Scripts/python.exe -m ruff check src/yapdex/semantic tests/semantic
 ```
 
 Expected: 2 passed; ruff clean.
@@ -1798,7 +1798,7 @@ Expected: 2 passed; ruff clean.
 - [ ] **Step 8.5: Commit**
 
 ```bash
-git add src/repolens/semantic/worker.py tests/semantic/test_worker.py
+git add src/yapdex/semantic/worker.py tests/semantic/test_worker.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(semantic): L2Worker daemon thread drains the queue"
 ```
 
@@ -1807,7 +1807,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(semantic): L2Wo
 ## Task 9: Update `drill` for level=2
 
 **Files:**
-- Modify: `src/repolens/server/tools/drill.py`
+- Modify: `src/yapdex/server/tools/drill.py`
 - Modify: `tests/server/test_drill.py`
 
 When `level=2`, look up L2 by content_hash. On hit, return `summary`. On miss, enqueue and return `summary=None` (Plan-03 behavior).
@@ -1819,7 +1819,7 @@ In `tests/server/test_drill.py`, **DELETE** the entire `test_drill_level_2_summa
 ```python
 def test_drill_level_2_returns_cached_summary(indexed_repo):
     """When L2 is populated, level=2 returns the summary."""
-    from repolens.store.writes import upsert_semantic_cache
+    from yapdex.store.writes import upsert_semantic_cache
     repo, conn = indexed_repo
 
     # Seed L2 directly for the authenticate symbol.
@@ -1858,7 +1858,7 @@ def test_drill_level_2_missing_l2_enqueues_and_returns_none(indexed_repo):
 
 Expected: 2 failures from the new tests (drill doesn't lookup L2 yet). If the old `test_drill_level_2_summary_is_none_until_plan_04` function is still in the file, delete it now — leaving it makes the suite fail differently. After deletion + adding the new tests, the failing-test count for this file should be 2.
 
-- [ ] **Step 9.3: Update `src/repolens/server/tools/drill.py`**
+- [ ] **Step 9.3: Update `src/yapdex/server/tools/drill.py`**
 
 Replace the entire file with:
 
@@ -1870,9 +1870,9 @@ import sqlite3
 from pathlib import Path
 from typing import Literal
 
-from repolens.semantic.cache import lookup_or_enqueue
-from repolens.server.tools.pinpoint import _row_to_symbol_ref
-from repolens.server.types import SymbolDetail
+from yapdex.semantic.cache import lookup_or_enqueue
+from yapdex.server.tools.pinpoint import _row_to_symbol_ref
+from yapdex.server.types import SymbolDetail
 
 
 def drill(
@@ -1918,7 +1918,7 @@ def drill(
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_drill.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: all green.
@@ -1926,7 +1926,7 @@ Expected: all green.
 - [ ] **Step 9.5: Commit**
 
 ```bash
-git add src/repolens/server/tools/drill.py tests/server/test_drill.py
+git add src/yapdex/server/tools/drill.py tests/server/test_drill.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server/drill): level=2 returns L2 summary (cache miss enqueues)"
 ```
 
@@ -1935,8 +1935,8 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server/drill): 
 ## Task 10: Update `compositional` and `repo_overview` to use L2
 
 **Files:**
-- Modify: `src/repolens/server/tools/compositional.py`
-- Modify: `src/repolens/server/tools/repo_overview.py`
+- Modify: `src/yapdex/server/tools/compositional.py`
+- Modify: `src/yapdex/server/tools/repo_overview.py`
 - Modify: `tests/server/test_compositional.py`
 - Modify: `tests/server/test_repo_overview.py`
 
@@ -1949,7 +1949,7 @@ In `tests/server/test_compositional.py`, **DELETE** the function `test_compositi
 ```python
 def test_compositional_role_tags_filter_works(indexed_repo):
     """When L2 is populated, role_tags filter matches symbols."""
-    from repolens.store.writes import upsert_semantic_cache
+    from yapdex.store.writes import upsert_semantic_cache
     repo, conn = indexed_repo
 
     # Seed L2 for two symbols, one with auth tag.
@@ -1990,7 +1990,7 @@ In `tests/server/test_repo_overview.py`, **DELETE** the function `test_repo_over
 ```python
 def test_repo_overview_framework_signals_derived_from_role_tags(indexed_repo):
     """When L2 has http_handler / route_handler tags, framework signals appear."""
-    from repolens.store.writes import upsert_semantic_cache
+    from yapdex.store.writes import upsert_semantic_cache
     repo, conn = indexed_repo
     # Seed three symbols with handler tags.
     rows = conn.execute("SELECT content_hash FROM symbols LIMIT 3").fetchall()
@@ -2022,7 +2022,7 @@ Expected: ~4 new/updated failures.
 
 - [ ] **Step 10.3: Update `compositional`**
 
-Replace the body of `compositional` in `src/repolens/server/tools/compositional.py`:
+Replace the body of `compositional` in `src/yapdex/server/tools/compositional.py`:
 
 ```python
 """`compositional` — JOIN structural + L2 semantic filters."""
@@ -2031,8 +2031,8 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from repolens.server.tools.pinpoint import _row_to_symbol_ref
-from repolens.server.types import SymbolRef
+from yapdex.server.tools.pinpoint import _row_to_symbol_ref
+from yapdex.server.types import SymbolRef
 
 
 def compositional(
@@ -2095,7 +2095,7 @@ def compositional(
 
 - [ ] **Step 10.4: Update `repo_overview`**
 
-In `src/repolens/server/tools/repo_overview.py`, replace the implementation. Add a query that aggregates role_tags from `semantic_cache`:
+In `src/yapdex/server/tools/repo_overview.py`, replace the implementation. Add a query that aggregates role_tags from `semantic_cache`:
 
 ```python
 """`repo_overview` — cold-start structural + semantic summary."""
@@ -2105,7 +2105,7 @@ import json
 import sqlite3
 from collections import Counter
 
-from repolens.server.types import RepoOverview
+from yapdex.server.types import RepoOverview
 
 # Tags that we consider strong "framework / surface" signals.
 _FRAMEWORK_SIGNAL_TAGS: frozenset[str] = frozenset({
@@ -2177,7 +2177,7 @@ def repo_overview(conn: sqlite3.Connection) -> RepoOverview:
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server -v
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: all green.
@@ -2185,7 +2185,7 @@ Expected: all green.
 - [ ] **Step 10.6: Commit**
 
 ```bash
-git add src/repolens/server/tools/compositional.py src/repolens/server/tools/repo_overview.py tests/server/test_compositional.py tests/server/test_repo_overview.py
+git add src/yapdex/server/tools/compositional.py src/yapdex/server/tools/repo_overview.py tests/server/test_compositional.py tests/server/test_repo_overview.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): compositional role_tags filter + repo_overview framework_signals (L2-backed)"
 ```
 
@@ -2194,7 +2194,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): compos
 ## Task 11: Update `conceptual` to prefer L2 FTS5
 
 **Files:**
-- Modify: `src/repolens/server/tools/conceptual.py`
+- Modify: `src/yapdex/server/tools/conceptual.py`
 - Modify: `tests/server/test_conceptual.py`
 
 When L2 has entries, query `semantic_cache_fts` first (richer signal). Fall back to `symbols_fts` for symbols without L2 entries.
@@ -2206,7 +2206,7 @@ Append to `tests/server/test_conceptual.py`:
 ```python
 def test_conceptual_prefers_l2_summary_match(indexed_repo):
     """L2 summary text should outrank L1 name-only matches."""
-    from repolens.store.writes import upsert_semantic_cache
+    from yapdex.store.writes import upsert_semantic_cache
     repo, conn = indexed_repo
 
     # Seed an L2 entry whose summary contains an unusual word that doesn't
@@ -2238,7 +2238,7 @@ Expected: 1 new failure.
 
 - [ ] **Step 11.3: Implement**
 
-Replace `src/repolens/server/tools/conceptual.py` with:
+Replace `src/yapdex/server/tools/conceptual.py` with:
 
 ```python
 """`conceptual` — keyword-fuzzy symbol lookup.
@@ -2251,8 +2251,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from repolens.server.tools.pinpoint import _row_to_symbol_ref
-from repolens.server.types import SymbolRef
+from yapdex.server.tools.pinpoint import _row_to_symbol_ref
+from yapdex.server.types import SymbolRef
 
 
 def _to_fts_query(query: str) -> str:
@@ -2351,7 +2351,7 @@ def conceptual(
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_conceptual.py -v
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: all green.
@@ -2359,24 +2359,24 @@ Expected: all green.
 - [ ] **Step 11.5: Commit**
 
 ```bash
-git add src/repolens/server/tools/conceptual.py tests/server/test_conceptual.py
+git add src/yapdex/server/tools/conceptual.py tests/server/test_conceptual.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server/conceptual): prefer L2 FTS5 over L1 + apply role_tags filter"
 ```
 
 ---
 
-## Task 12: Wire L2 worker into `repolens serve`
+## Task 12: Wire L2 worker into `yapdex serve`
 
 **Files:**
-- Modify: `src/repolens/server/app.py`
-- Modify: `src/repolens/cli/serve.py`
+- Modify: `src/yapdex/server/app.py`
+- Modify: `src/yapdex/cli/serve.py`
 
-`repolens serve` checks if Ollama is reachable; if yes, starts an `L2Worker` daemon thread alongside the MCP server. If Ollama is unreachable, prints a one-time warning to stderr (NOT stdout — would corrupt the JSON-RPC stream) and runs without L2 generation. The MCP server still works; L2-dependent tools just keep returning null/empty.
+`yapdex serve` checks if Ollama is reachable; if yes, starts an `L2Worker` daemon thread alongside the MCP server. If Ollama is unreachable, prints a one-time warning to stderr (NOT stdout — would corrupt the JSON-RPC stream) and runs without L2 generation. The MCP server still works; L2-dependent tools just keep returning null/empty.
 
-- [ ] **Step 12.1: Replace `src/repolens/cli/serve.py` with**:
+- [ ] **Step 12.1: Replace `src/yapdex/cli/serve.py` with**:
 
 ```python
-"""`repolens serve` — start the MCP stdio server (with optional L2 worker)."""
+"""`yapdex serve` — start the MCP stdio server (with optional L2 worker)."""
 from __future__ import annotations
 
 import sys
@@ -2385,11 +2385,11 @@ from pathlib import Path
 
 import click
 
-from repolens.constants import DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_URL
-from repolens.semantic.ollama import OllamaClient
-from repolens.semantic.worker import L2Worker
-from repolens.server.app import build_server
-from repolens.store.connection import SchemaTooNewError, open_store
+from yapdex.constants import DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_URL
+from yapdex.semantic.ollama import OllamaClient
+from yapdex.semantic.worker import L2Worker
+from yapdex.server.app import build_server
+from yapdex.store.connection import SchemaTooNewError, open_store
 
 
 def register(group: click.Group) -> None:
@@ -2402,10 +2402,10 @@ def register(group: click.Group) -> None:
     def serve(repo: str, no_l2: bool) -> None:
         """Start the MCP stdio server for the indexed repository."""
         repo_path = Path(repo).resolve()
-        db_path = repo_path / ".repolens" / "index.db"
+        db_path = repo_path / ".yapdex" / "index.db"
         if not db_path.exists():
             raise click.ClickException(
-                f"no index at {db_path} — run 'repolens init' first."
+                f"no index at {db_path} — run 'yapdex init' first."
             )
         try:
             conn = open_store(db_path)
@@ -2427,7 +2427,7 @@ def register(group: click.Group) -> None:
             else:
                 # Stderr only — stdout is the MCP transport.
                 print(
-                    f"repolens: Ollama not reachable at {DEFAULT_OLLAMA_URL} "
+                    f"yapdex: Ollama not reachable at {DEFAULT_OLLAMA_URL} "
                     f"or model {DEFAULT_OLLAMA_MODEL} not loaded; L2 disabled.",
                     file=sys.stderr,
                 )
@@ -2448,7 +2448,7 @@ def register(group: click.Group) -> None:
 cd "D:/project_something"
 .venv/Scripts/python.exe -m pytest tests/cli/test_serve.py -v
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/cli
+.venv/Scripts/python.exe -m ruff check src/yapdex/cli
 ```
 
 Expected: 2 passed (existing tests), full suite green, ruff clean. The smoke tests don't actually start the server long enough to spin up the worker — they only check `--help` and missing-index error.
@@ -2456,18 +2456,18 @@ Expected: 2 passed (existing tests), full suite green, ruff clean. The smoke tes
 - [ ] **Step 12.3: Commit**
 
 ```bash
-git add src/repolens/cli/serve.py
+git add src/yapdex/cli/serve.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(cli/serve): start L2 worker when Ollama available + --no-l2 flag"
 ```
 
 ---
 
-## Task 13: `repolens warm` CLI
+## Task 13: `yapdex warm` CLI
 
 **Files:**
-- Create: `src/repolens/cli/warm.py`
+- Create: `src/yapdex/cli/warm.py`
 - Create: `tests/cli/test_warm.py`
-- Modify: `src/repolens/cli/main.py`
+- Modify: `src/yapdex/cli/main.py`
 
 Eagerly enqueue every public symbol's content_hash. Useful when you want the cache filled in advance rather than lazily on first MCP call.
 
@@ -2482,8 +2482,8 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
-from repolens.store.connection import open_store
+from yapdex.cli.main import cli
+from yapdex.store.connection import open_store
 
 
 def _make_indexed(tiny_repo_path: Path, work: Path) -> None:
@@ -2507,7 +2507,7 @@ def test_warm_enqueues_all_public_symbols(tiny_repo_path: Path, tmp_path: Path):
     assert res.exit_code == 0, res.output
     assert "enqueued" in res.output.lower()
 
-    conn = open_store(work / ".repolens" / "index.db")
+    conn = open_store(work / ".yapdex" / "index.db")
     try:
         n = conn.execute("SELECT COUNT(*) FROM l2_queue").fetchone()[0]
         assert n > 0
@@ -2529,10 +2529,10 @@ def test_warm_errors_on_missing_index(tmp_path: Path):
 
 Expected: 2 errors.
 
-- [ ] **Step 13.3: Create `src/repolens/cli/warm.py`**:
+- [ ] **Step 13.3: Create `src/yapdex/cli/warm.py`**:
 
 ```python
-"""`repolens warm` — eagerly enqueue every public symbol for L2 generation."""
+"""`yapdex warm` — eagerly enqueue every public symbol for L2 generation."""
 from __future__ import annotations
 
 import time
@@ -2540,8 +2540,8 @@ from pathlib import Path
 
 import click
 
-from repolens.store.connection import SchemaTooNewError, open_store
-from repolens.store.writes import enqueue_l2
+from yapdex.store.connection import SchemaTooNewError, open_store
+from yapdex.store.writes import enqueue_l2
 
 
 def register(group: click.Group) -> None:
@@ -2552,12 +2552,12 @@ def register(group: click.Group) -> None:
     @click.option("--include-private", is_flag=True, default=False,
                   help="Also enqueue symbols where is_public=0 (default: public only).")
     def warm(repo: str, include_private: bool) -> None:
-        """Enqueue all symbols for L2 generation. Run while `repolens serve` runs."""
+        """Enqueue all symbols for L2 generation. Run while `yapdex serve` runs."""
         repo_path = Path(repo).resolve()
-        db_path = repo_path / ".repolens" / "index.db"
+        db_path = repo_path / ".yapdex" / "index.db"
         if not db_path.exists():
             raise click.ClickException(
-                f"no index at {db_path} — run 'repolens init' first."
+                f"no index at {db_path} — run 'yapdex init' first."
             )
         try:
             conn = open_store(db_path)
@@ -2578,12 +2578,12 @@ def register(group: click.Group) -> None:
             conn.close()
 
         click.echo(f"enqueued {count} symbols for L2 generation. "
-                   f"Run 'repolens serve' (or it's already running) to drain the queue.")
+                   f"Run 'yapdex serve' (or it's already running) to drain the queue.")
 ```
 
 - [ ] **Step 13.4: Wire it into `cli/main.py`**
 
-Replace `src/repolens/cli/main.py` with:
+Replace `src/yapdex/cli/main.py` with:
 
 ```python
 """click root group."""
@@ -2591,21 +2591,21 @@ from __future__ import annotations
 
 import click
 
-from repolens import __version__
+from yapdex import __version__
 
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
-@click.version_option(__version__, prog_name="repolens")
+@click.version_option(__version__, prog_name="yapdex")
 def cli() -> None:
-    """repolens — local-first MCP code index."""
+    """yapdex — local-first MCP code index."""
 
 
-from repolens.cli.doctor import register as _register_doctor  # noqa: E402
-from repolens.cli.init import register as _register_init  # noqa: E402
-from repolens.cli.reindex import register as _register_reindex  # noqa: E402
-from repolens.cli.serve import register as _register_serve  # noqa: E402
-from repolens.cli.version import register as _register_version  # noqa: E402
-from repolens.cli.warm import register as _register_warm  # noqa: E402
+from yapdex.cli.doctor import register as _register_doctor  # noqa: E402
+from yapdex.cli.init import register as _register_init  # noqa: E402
+from yapdex.cli.reindex import register as _register_reindex  # noqa: E402
+from yapdex.cli.serve import register as _register_serve  # noqa: E402
+from yapdex.cli.version import register as _register_version  # noqa: E402
+from yapdex.cli.warm import register as _register_warm  # noqa: E402
 
 _register_version(cli)
 _register_init(cli)
@@ -2628,8 +2628,8 @@ Expected: 2 passed; full suite green; ruff clean.
 - [ ] **Step 13.6: Commit**
 
 ```bash
-git add src/repolens/cli/warm.py src/repolens/cli/main.py tests/cli/test_warm.py
-git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(cli): 'repolens warm' eagerly enqueues symbols for L2 generation"
+git add src/yapdex/cli/warm.py src/yapdex/cli/main.py tests/cli/test_warm.py
+git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(cli): 'yapdex warm' eagerly enqueues symbols for L2 generation"
 ```
 
 ---
@@ -2675,14 +2675,14 @@ async def test_drill_level_2_returns_seeded_l2_summary_via_mcp(
     _git(work, "add", "-A")
     _git(work, "commit", "-m", "init")
     subprocess.run(
-        [sys.executable, "-m", "repolens", "init", "--repo", str(work), "--no-hooks"],
+        [sys.executable, "-m", "yapdex", "init", "--repo", str(work), "--no-hooks"],
         check=True, capture_output=True,
     )
 
     # Seed L2 directly for the authenticate symbol.
-    from repolens.store.connection import open_store
-    from repolens.store.writes import upsert_semantic_cache
-    conn = open_store(work / ".repolens" / "index.db")
+    from yapdex.store.connection import open_store
+    from yapdex.store.writes import upsert_semantic_cache
+    conn = open_store(work / ".yapdex" / "index.db")
     try:
         ch = conn.execute(
             "SELECT content_hash FROM symbols WHERE qualified_name='pkg.auth.authenticate'"
@@ -2705,7 +2705,7 @@ async def test_drill_level_2_returns_seeded_l2_summary_via_mcp(
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "repolens", "serve", "--repo", str(work), "--no-l2"],
+        args=["-m", "yapdex", "serve", "--repo", str(work), "--no-l2"],
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
@@ -2730,7 +2730,7 @@ Expected: 1 passed.
 
 ```bash
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m pytest --cov=src/repolens --cov-report=term 2>&1 | tail -25
+.venv/Scripts/python.exe -m pytest --cov=src/yapdex --cov-report=term 2>&1 | tail -25
 .venv/Scripts/python.exe -m ruff check src tests
 ```
 
@@ -2741,7 +2741,7 @@ Expected: full suite green; coverage ≥ 85%; ruff clean.
 Replace `D:/project_something/README.md` with:
 
 ```markdown
-# repolens
+# yapdex
 
 Local-first MCP server that gives AI agents a token-efficient semantic codebase index.
 
@@ -2761,32 +2761,32 @@ python -m venv .venv
 
 ```bash
 cd /path/to/your/python/repo
-python -m repolens init        # builds .repolens/index.db; installs git hooks
-python -m repolens serve       # MCP stdio server
-python -m repolens warm        # (optional) eagerly enqueue all symbols for L2 generation
+python -m yapdex init        # builds .yapdex/index.db; installs git hooks
+python -m yapdex serve       # MCP stdio server
+python -m yapdex warm        # (optional) eagerly enqueue all symbols for L2 generation
 ```
 
 If [Ollama](https://ollama.ai/) is running locally with the configured model
-(default `qwen2.5:7b`), `repolens serve` starts a background worker that
+(default `qwen2.5:7b`), `yapdex serve` starts a background worker that
 populates L2 summaries on demand. Tools that use L2 (`compositional`'s
 `role_tags`, `conceptual`'s summary search, `drill@level=2`,
 `repo_overview`'s `framework_signals`) become richer as the cache fills.
 
-Without Ollama, `repolens serve` prints a warning to stderr and runs without
+Without Ollama, `yapdex serve` prints a warning to stderr and runs without
 L2; the same tools fall back to structural-only behavior.
 
 Override the Ollama endpoint or model via env vars:
-- `REPOLENS_OLLAMA_URL` (default `http://localhost:11434`)
-- `REPOLENS_OLLAMA_MODEL` (default `qwen2.5:7b`)
+- `YAPDEX_OLLAMA_URL` (default `http://localhost:11434`)
+- `YAPDEX_OLLAMA_MODEL` (default `qwen2.5:7b`)
 
 ## Hook up to Claude Desktop / Claude Code
 
 ```json
 {
   "mcpServers": {
-    "repolens": {
+    "yapdex": {
       "command": "/absolute/path/to/.venv/bin/python",
-      "args": ["-m", "repolens", "serve", "--repo", "/absolute/path/to/your/repo"]
+      "args": ["-m", "yapdex", "serve", "--repo", "/absolute/path/to/your/repo"]
     }
   }
 }
@@ -2794,18 +2794,18 @@ Override the Ollama endpoint or model via env vars:
 
 Seven tools: `pinpoint`, `callers`, `compositional`, `conceptual`,
 `changes_since`, `drill`, `repo_overview`. See
-[the spec](docs/specs/2026-05-10-repolens-design.md) §3 for argument shapes.
+[the spec](docs/specs/2026-05-10-yapdex-design.md) §3 for argument shapes.
 
 ## Roadmap
 
 | Plan | Status | Description |
 |---|---|---|
-| 01 — L1 indexer foundation | done | `repolens init` builds a queryable SQLite index |
+| 01 — L1 indexer foundation | done | `yapdex init` builds a queryable SQLite index |
 | 02 — Incremental reindex + git hooks | done | diff-driven updates, post-commit hooks |
 | 03 — MCP server + 7 tools | done | AI consumption surface (FastMCP stdio) |
 | 04 — L2 lazy semantic cache | done | Ollama-backed summaries, lazy generation |
 | 05 — Structural delta computer | upcoming | rich `changes_since` (renames + signature changes) |
-| 06 — `repolens-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
+| 06 — `yapdex-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
 | 07 — Polish + docs + demo | upcoming | publish + market |
 
 (L3 embeddings: deferred to post-v1; FTS5 over L2 summaries handles `conceptual` queries today.)
@@ -2821,17 +2821,17 @@ Manual exercise — DO NOT block the task on this. Document anything surprising 
 
 ```bash
 cd "D:/project_something"
-rm -rf .repolens
-.venv/Scripts/python.exe -m repolens init --repo .
-.venv/Scripts/python.exe -m repolens warm --repo .
+rm -rf .yapdex
+.venv/Scripts/python.exe -m yapdex init --repo .
+.venv/Scripts/python.exe -m yapdex warm --repo .
 # In one terminal (with Ollama running locally):
-.venv/Scripts/python.exe -m repolens serve --repo .
+.venv/Scripts/python.exe -m yapdex serve --repo .
 # In another terminal: write a small Python REPL script that calls
 # drill(level=2) on a few symbols and watches the summaries fill in.
 # After ~30 seconds, verify queue draining via:
 .venv/Scripts/python.exe -c "
 import sqlite3
-conn = sqlite3.connect('.repolens/index.db')
+conn = sqlite3.connect('.yapdex/index.db')
 print('cached:', conn.execute('SELECT COUNT(*) FROM semantic_cache').fetchone()[0])
 print('queued:', conn.execute('SELECT COUNT(*) FROM l2_queue WHERE attempts < 5').fetchone()[0])
 "
@@ -2853,11 +2853,11 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "test(integration): L
 After Task 14, you should have:
 - 14 tasks completed, ~25-30 commits.
 - New packages: `semantic/` (ollama, prompt, generator, cache, queue helpers, worker).
-- New CLI: `repolens warm`.
+- New CLI: `yapdex warm`.
 - Schema bumped to v4 (forward migration v3→v4 adds three tables).
 - All seven MCP tools fully populated when Ollama is available; graceful degradation when it isn't.
 - Test count up to ~165-175; coverage ≥ 85%; ruff clean.
 
-**What ships at end of Plan 04:** `repolens serve` runs the L2 worker alongside the MCP server. The AI's `drill(level=2)` returns LLM-generated summaries; `compositional(role_tags=["auth"])` filters by semantic role; `conceptual` ranks by L2 summary relevance; `repo_overview` reports framework signals. All without ever calling a cloud LLM.
+**What ships at end of Plan 04:** `yapdex serve` runs the L2 worker alongside the MCP server. The AI's `drill(level=2)` returns LLM-generated summaries; `compositional(role_tags=["auth"])` filters by semantic role; `conceptual` ranks by L2 summary relevance; `repo_overview` reports framework signals. All without ever calling a cloud LLM.
 
 **What's still deferred:** rich `changes_since` semantic delta (Plan 05); benchmark (Plan 06); polish + demo (Plan 07).

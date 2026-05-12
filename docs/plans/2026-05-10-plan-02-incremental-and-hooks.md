@@ -1,8 +1,8 @@
-# repolens — Plan 02: Incremental Reindex + Git Hooks
+# yapdex — Plan 02: Incremental Reindex + Git Hooks
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ship a working `repolens reindex` that reads `git diff` between the last indexed commit and HEAD, computes a reverse-deps closure, and incrementally updates the L1 SQLite index — plus install non-blocking `post-commit`/`post-merge`/`post-checkout` git hooks during `repolens init` so updates happen automatically.
+**Goal:** Ship a working `yapdex reindex` that reads `git diff` between the last indexed commit and HEAD, computes a reverse-deps closure, and incrementally updates the L1 SQLite index — plus install non-blocking `post-commit`/`post-merge`/`post-checkout` git hooks during `yapdex init` so updates happen automatically.
 
 **Architecture:** A new `incremental/` subsystem orchestrates: (1) parse git diff → classify A/M/D/R; (2) compute reverse-deps via the existing `calls` table (callers of changed symbols also get re-indexed); (3) detect drift (rebase/reset → fall back to full rebuild); (4) UPSERT in a single SQLite transaction. Schema bumps to v2 to add a `commit_history` rolling-window table (N=200) supporting the future `changes_since` MCP tool. A separate `hooks/` subsystem installs idempotent shell-script hooks marked with a sentinel comment block.
 
@@ -13,7 +13,7 @@
 ## File Structure (created or modified by this plan)
 
 ```
-src/repolens/
+src/yapdex/
 ├── store/
 │   ├── schema.py                  [MODIFIED] bump to v2; add commit_history
 │   ├── connection.py              [MODIFIED] handle 1→2 migration
@@ -28,7 +28,7 @@ src/repolens/
 │   ├── __init__.py
 │   └── install.py                 install/uninstall git hooks (idempotent)
 └── cli/
-    ├── reindex.py                 [NEW] `repolens reindex` command
+    ├── reindex.py                 [NEW] `yapdex reindex` command
     ├── init.py                    [MODIFIED] add --no-hooks; install by default
     └── main.py                    [MODIFIED] register reindex
 
@@ -58,7 +58,7 @@ tests/
 ## Task 1: Schema v2 — add `commit_history` table
 
 **Files:**
-- Modify: `src/repolens/store/schema.py`
+- Modify: `src/yapdex/store/schema.py`
 - Modify: `tests/store/test_schema.py`
 
 The spec (§5) requires a `commit_history` rolling-window table backing `changes_since`. We add it now (Plan 02) so the incremental reindex code can populate it from the start.
@@ -100,7 +100,7 @@ Expected: 3 failures — `commit_history` not in tables, `SCHEMA_VERSION` is sti
 
 - [ ] **Step 1.3: Add `commit_history` to schema and bump version**
 
-Edit `src/repolens/store/schema.py`. Change `SCHEMA_VERSION = 1` to `SCHEMA_VERSION = 2`. Insert these statements into `SCHEMA_STATEMENTS` immediately *before* the final `INSERT OR REPLACE INTO meta` statement:
+Edit `src/yapdex/store/schema.py`. Change `SCHEMA_VERSION = 1` to `SCHEMA_VERSION = 2`. Insert these statements into `SCHEMA_STATEMENTS` immediately *before* the final `INSERT OR REPLACE INTO meta` statement:
 
 ```python
     """
@@ -123,7 +123,7 @@ Expected: 7 passed (4 existing + 3 new).
 - [ ] **Step 1.5: Commit**
 
 ```bash
-git add src/repolens/store/schema.py tests/store/test_schema.py
+git add src/yapdex/store/schema.py tests/store/test_schema.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): schema v2 — add commit_history rolling-window table"
 ```
 
@@ -132,10 +132,10 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): schema 
 ## Task 2: Schema migration v1 → v2
 
 **Files:**
-- Modify: `src/repolens/store/connection.py`
+- Modify: `src/yapdex/store/connection.py`
 - Modify: `tests/store/test_connection.py`
 
-When a user upgrades repolens, an existing `index.db` may be at schema v1. We must migrate (add the new `commit_history` table) without forcing a full rebuild.
+When a user upgrades yapdex, an existing `index.db` may be at schema v1. We must migrate (add the new `commit_history` table) without forcing a full rebuild.
 
 - [ ] **Step 2.1: Write a failing migration test**
 
@@ -175,7 +175,7 @@ Expected: `test_open_migrates_v1_to_v2` fails with `SchemaTooNewError` (current 
 
 - [ ] **Step 2.3: Implement migration**
 
-Edit `src/repolens/store/connection.py`. Replace the entire file with:
+Edit `src/yapdex/store/connection.py`. Replace the entire file with:
 
 ```python
 """Open + migrate the SQLite store."""
@@ -184,7 +184,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from repolens.store.schema import SCHEMA_STATEMENTS, SCHEMA_VERSION
+from yapdex.store.schema import SCHEMA_STATEMENTS, SCHEMA_VERSION
 
 
 class SchemaTooNewError(RuntimeError):
@@ -216,7 +216,7 @@ def _apply_migrations(conn: sqlite3.Connection, from_version: int) -> None:
         if steps is None:
             raise SchemaTooNewError(
                 f"no migration from schema {v} to {v + 1}; "
-                "run 'repolens reindex --rebuild'."
+                "run 'yapdex reindex --rebuild'."
             )
         for stmt in steps:
             cur.executescript(stmt)
@@ -259,7 +259,7 @@ def open_store(path: Path) -> sqlite3.Connection:
     if on_disk > SCHEMA_VERSION:
         conn.close()
         raise SchemaTooNewError(
-            f"index.db schema_version={on_disk} > supported {SCHEMA_VERSION}; upgrade repolens."
+            f"index.db schema_version={on_disk} > supported {SCHEMA_VERSION}; upgrade yapdex."
         )
     if on_disk < SCHEMA_VERSION:
         try:
@@ -299,7 +299,7 @@ Expected: 8 passed (7 existing + 1 new migration test).
 - [ ] **Step 2.6: Commit**
 
 ```bash
-git add src/repolens/store/connection.py tests/store/test_connection.py
+git add src/yapdex/store/connection.py tests/store/test_connection.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): forward schema migrations (v1→v2 adds commit_history)"
 ```
 
@@ -308,7 +308,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): forward
 ## Task 3: Bulk write helpers — UPSERT + delete-by-file
 
 **Files:**
-- Modify: `src/repolens/store/writes.py`
+- Modify: `src/yapdex/store/writes.py`
 - Modify: `tests/store/test_writes.py`
 
 For incremental updates we need two new operations: (a) delete all rows belonging to a file (so we can re-insert them cleanly), and (b) append a commit to `commit_history` while pruning beyond N=200.
@@ -318,7 +318,7 @@ For incremental updates we need two new operations: (a) delete all rows belongin
 Append to `tests/store/test_writes.py`:
 
 ```python
-from repolens.store.writes import (
+from yapdex.store.writes import (
     append_commit_history,
     delete_file_and_all_records,
 )
@@ -409,7 +409,7 @@ Expected: 5 failures — `delete_file_and_all_records` and `append_commit_histor
 
 - [ ] **Step 3.3: Implement the new helpers**
 
-Append to `src/repolens/store/writes.py`:
+Append to `src/yapdex/store/writes.py`:
 
 ```python
 COMMIT_HISTORY_CAP: int = 200
@@ -484,7 +484,7 @@ Expected: 10 passed.
 - [ ] **Step 3.5: Commit**
 
 ```bash
-git add src/repolens/store/writes.py tests/store/test_writes.py
+git add src/yapdex/store/writes.py tests/store/test_writes.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): delete_file_and_all_records + append_commit_history helpers"
 ```
 
@@ -495,7 +495,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): delete_
 **Files:**
 - Modify: `tests/conftest.py`
 
-Several Plan-02 tests need a real on-disk git repo seeded with our `tiny_python_repo` fixture, indexed by repolens. A shared factory keeps each test small.
+Several Plan-02 tests need a real on-disk git repo seeded with our `tiny_python_repo` fixture, indexed by yapdex. A shared factory keeps each test small.
 
 - [ ] **Step 4.1: Add the fixture**
 
@@ -555,8 +555,8 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "test: add git_python
 ## Task 5: Git-diff parsing module
 
 **Files:**
-- Create: `src/repolens/incremental/__init__.py`
-- Create: `src/repolens/incremental/diff.py`
+- Create: `src/yapdex/incremental/__init__.py`
+- Create: `src/yapdex/incremental/diff.py`
 - Create: `tests/incremental/__init__.py`
 - Create: `tests/incremental/test_diff.py`
 
@@ -566,8 +566,8 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "test: add git_python
 
 ```bash
 cd "D:/project_something"
-mkdir src/repolens/incremental tests/incremental
-type nul > src/repolens/incremental/__init__.py    # Windows
+mkdir src/yapdex/incremental tests/incremental
+type nul > src/yapdex/incremental/__init__.py    # Windows
 type nul > tests/incremental/__init__.py
 ```
 
@@ -581,7 +581,7 @@ Create `tests/incremental/test_diff.py`:
 from collections.abc import Callable
 from pathlib import Path
 
-from repolens.incremental.diff import (
+from yapdex.incremental.diff import (
     DiffEntry,
     diff_files_between,
 )
@@ -690,7 +690,7 @@ Expected: 5 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 5.4: Implement the diff parser**
 
-Create `src/repolens/incremental/diff.py`:
+Create `src/yapdex/incremental/diff.py`:
 
 ```python
 """Parse `git diff --name-status` between two commits into structured entries."""
@@ -763,13 +763,13 @@ Expected: 5 passed.
 - [ ] **Step 5.6: Lint and commit**
 
 ```bash
-.venv/Scripts/python.exe -m ruff check src/repolens/incremental tests/incremental
+.venv/Scripts/python.exe -m ruff check src/yapdex/incremental tests/incremental
 ```
 
 Expected: clean.
 
 ```bash
-git add src/repolens/incremental/__init__.py src/repolens/incremental/diff.py tests/incremental/__init__.py tests/incremental/test_diff.py
+git add src/yapdex/incremental/__init__.py src/yapdex/incremental/diff.py tests/incremental/__init__.py tests/incremental/test_diff.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(incremental): parse 'git diff --name-status' into DiffEntry records"
 ```
 
@@ -778,7 +778,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(incremental): p
 ## Task 6: Reverse-deps closure
 
 **Files:**
-- Create: `src/repolens/incremental/reverse_deps.py`
+- Create: `src/yapdex/incremental/reverse_deps.py`
 - Create: `tests/incremental/test_reverse_deps.py`
 
 When a Python file `F` changes, files that *call into* symbols defined in `F` may need re-resolution: the callee's signature could have changed, or the symbol could have moved/been renamed. We compute the reverse-dependency closure by querying the existing `calls` table.
@@ -791,15 +791,15 @@ Create `tests/incremental/test_reverse_deps.py`:
 from collections.abc import Callable
 from pathlib import Path
 
-from repolens.incremental.reverse_deps import compute_reverse_deps
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
-from repolens.util.git import head_commit_hash
+from yapdex.incremental.reverse_deps import compute_reverse_deps
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import open_store
+from yapdex.util.git import head_commit_hash
 
 
 def test_reverse_deps_finds_caller(git_python_repo: Callable[[], Path], tmp_path: Path):
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     full_reindex(repo_root=repo, db_path=db, commit_hash=head_commit_hash(repo))
 
     conn = open_store(db)
@@ -816,7 +816,7 @@ def test_reverse_deps_finds_caller(git_python_repo: Callable[[], Path], tmp_path
 
 def test_reverse_deps_handles_no_callers(git_python_repo: Callable[[], Path]):
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     full_reindex(repo_root=repo, db_path=db, commit_hash=head_commit_hash(repo))
 
     conn = open_store(db)
@@ -833,7 +833,7 @@ def test_reverse_deps_unknown_file_returns_only_self(
     git_python_repo: Callable[[], Path],
 ):
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     full_reindex(repo_root=repo, db_path=db, commit_hash=head_commit_hash(repo))
 
     conn = open_store(db)
@@ -851,7 +851,7 @@ Expected: 3 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 6.3: Implement reverse-deps**
 
-Create `src/repolens/incremental/reverse_deps.py`:
+Create `src/yapdex/incremental/reverse_deps.py`:
 
 ```python
 """Compute the reverse-dependency closure for a set of changed files.
@@ -904,8 +904,8 @@ Expected: 3 passed.
 - [ ] **Step 6.5: Commit**
 
 ```bash
-.venv/Scripts/python.exe -m ruff check src/repolens/incremental tests/incremental
-git add src/repolens/incremental/reverse_deps.py tests/incremental/test_reverse_deps.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/incremental tests/incremental
+git add src/yapdex/incremental/reverse_deps.py tests/incremental/test_reverse_deps.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(incremental): one-hop reverse-deps closure via calls table"
 ```
 
@@ -914,7 +914,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(incremental): o
 ## Task 7: Drift detection
 
 **Files:**
-- Create: `src/repolens/incremental/drift.py`
+- Create: `src/yapdex/incremental/drift.py`
 - Create: `tests/incremental/test_drift.py`
 
 If the user rebases, hard-resets, or jumps branches with significant divergence, the on-disk index may be inconsistent with HEAD. We detect drift via two cheap heuristics and signal the caller to fall back to a full rebuild.
@@ -929,15 +929,15 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from repolens.incremental.drift import is_drifted
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
-from repolens.util.git import head_commit_hash
+from yapdex.incremental.drift import is_drifted
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import open_store
+from yapdex.util.git import head_commit_hash
 
 
 def test_no_drift_after_clean_index(git_python_repo: Callable[[], Path]):
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     head = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=head)
 
@@ -950,7 +950,7 @@ def test_no_drift_after_clean_index(git_python_repo: Callable[[], Path]):
 
 def test_drift_when_content_hash_mismatches(git_python_repo: Callable[[], Path]):
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     head = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=head)
 
@@ -970,7 +970,7 @@ def test_drift_when_content_hash_mismatches(git_python_repo: Callable[[], Path])
 
 def test_drift_when_last_indexed_commit_unknown(git_python_repo: Callable[[], Path]):
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     head = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=head)
 
@@ -986,7 +986,7 @@ def test_drift_when_last_indexed_commit_unknown(git_python_repo: Callable[[], Pa
 def test_drift_when_jump_exceeds_horizon(git_python_repo: Callable[[], Path]):
     """A commit jump far past the configured horizon triggers drift."""
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     head = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=head)
 
@@ -1018,7 +1018,7 @@ Expected: 4 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 7.3: Implement drift detection**
 
-Create `src/repolens/incremental/drift.py`:
+Create `src/yapdex/incremental/drift.py`:
 
 ```python
 """Detect when the on-disk index is too divergent from HEAD to update incrementally."""
@@ -1028,7 +1028,7 @@ import sqlite3
 import subprocess
 from pathlib import Path
 
-from repolens.util.hashing import content_hash
+from yapdex.util.hashing import content_hash
 
 
 def _commit_distance(repo: Path, base: str, head: str) -> int | None:
@@ -1148,8 +1148,8 @@ If you adjust the implementation, retest.
 - [ ] **Step 7.5: Commit**
 
 ```bash
-.venv/Scripts/python.exe -m ruff check src/repolens/incremental tests/incremental
-git add src/repolens/incremental/drift.py tests/incremental/test_drift.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/incremental tests/incremental
+git add src/yapdex/incremental/drift.py tests/incremental/test_drift.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(incremental): drift detection (jump horizon + content_hash sampling)"
 ```
 
@@ -1158,7 +1158,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(incremental): d
 ## Task 8: Incremental reindex orchestrator
 
 **Files:**
-- Create: `src/repolens/incremental/reindex.py`
+- Create: `src/yapdex/incremental/reindex.py`
 - Create: `tests/incremental/test_reindex.py`
 
 This module is the public face of incremental updates. Given a `repo_root` + `db_path`, it: (1) reads `last_indexed_commit`, (2) checks for drift, (3) computes the diff + reverse-deps, (4) applies an in-place update inside one SQLite transaction.
@@ -1173,10 +1173,10 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from repolens.incremental.reindex import IncrementalResult, incremental_reindex
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
-from repolens.util.git import head_commit_hash
+from yapdex.incremental.reindex import IncrementalResult, incremental_reindex
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import open_store
+from yapdex.util.git import head_commit_hash
 
 
 def _git_commit(repo: Path, msg: str) -> str:
@@ -1189,7 +1189,7 @@ def _git_commit(repo: Path, msg: str) -> str:
 
 
 def _full_reindex(repo: Path) -> Path:
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     full_reindex(repo_root=repo, db_path=db, commit_hash=head_commit_hash(repo))
     return db
 
@@ -1298,7 +1298,7 @@ Expected: 4 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 8.3: Implement the orchestrator**
 
-Create `src/repolens/incremental/reindex.py`:
+Create `src/yapdex/incremental/reindex.py`:
 
 ```python
 """Drive an incremental update of the L1 index from the last indexed commit to HEAD."""
@@ -1308,13 +1308,13 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from repolens.incremental.diff import DiffEntry, diff_files_between
-from repolens.incremental.drift import is_drifted
-from repolens.incremental.reverse_deps import compute_reverse_deps
-from repolens.indexer.orchestrator import full_reindex
-from repolens.indexer.pipeline import index_one_file
-from repolens.store.connection import open_store
-from repolens.store.writes import (
+from yapdex.incremental.diff import DiffEntry, diff_files_between
+from yapdex.incremental.drift import is_drifted
+from yapdex.incremental.reverse_deps import compute_reverse_deps
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.indexer.pipeline import index_one_file
+from yapdex.store.connection import open_store
+from yapdex.store.writes import (
     append_commit_history,
     delete_file_and_all_records,
     insert_call,
@@ -1323,8 +1323,8 @@ from repolens.store.writes import (
     insert_symbol,
     set_meta,
 )
-from repolens.util.git import head_commit_hash
-from repolens.walker.walker import EXTENSION_TO_LANGUAGE
+from yapdex.util.git import head_commit_hash
+from yapdex.walker.walker import EXTENSION_TO_LANGUAGE
 
 
 @dataclass
@@ -1520,21 +1520,21 @@ Expected: 4 passed.
 - [ ] **Step 8.5: Commit**
 
 ```bash
-.venv/Scripts/python.exe -m ruff check src/repolens/incremental tests/incremental
-git add src/repolens/incremental/reindex.py tests/incremental/test_reindex.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/incremental tests/incremental
+git add src/yapdex/incremental/reindex.py tests/incremental/test_reindex.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(incremental): incremental_reindex orchestrator with drift fallback"
 ```
 
 ---
 
-## Task 9: `repolens reindex` CLI
+## Task 9: `yapdex reindex` CLI
 
 **Files:**
-- Create: `src/repolens/cli/reindex.py`
+- Create: `src/yapdex/cli/reindex.py`
 - Create: `tests/cli/test_reindex.py`
-- Modify: `src/repolens/cli/main.py` (register new command)
+- Modify: `src/yapdex/cli/main.py` (register new command)
 
-The CLI surface for incremental updates. `repolens reindex` runs the incremental flow; `--rebuild` forces a full reindex; `--include-dirty` is reserved (no-op for v1; documented for future).
+The CLI surface for incremental updates. `yapdex reindex` runs the incremental flow; `--rebuild` forces a full reindex; `--include-dirty` is reserved (no-op for v1; documented for future).
 
 - [ ] **Step 9.1: Write the failing tests**
 
@@ -1547,7 +1547,7 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
+from yapdex.cli.main import cli
 
 
 def _git_commit(repo: Path, msg: str) -> None:
@@ -1600,10 +1600,10 @@ Expected: 3 failures (`reindex` command not yet registered, `--no-hooks` unknown
 
 - [ ] **Step 9.3: Create the reindex CLI module**
 
-Create `src/repolens/cli/reindex.py`:
+Create `src/yapdex/cli/reindex.py`:
 
 ```python
-"""`repolens reindex` — incremental or full reindex."""
+"""`yapdex reindex` — incremental or full reindex."""
 from __future__ import annotations
 
 import time
@@ -1611,10 +1611,10 @@ from pathlib import Path
 
 import click
 
-from repolens.incremental.reindex import incremental_reindex
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import SchemaTooNewError
-from repolens.util.git import head_commit_hash
+from yapdex.incremental.reindex import incremental_reindex
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import SchemaTooNewError
+from yapdex.util.git import head_commit_hash
 
 
 def register(group: click.Group) -> None:
@@ -1634,7 +1634,7 @@ def register(group: click.Group) -> None:
             raise click.ClickException(
                 f"{repo_path} is not a git repository (or has no commits)."
             )
-        db_path = repo_path / ".repolens" / "index.db"
+        db_path = repo_path / ".yapdex" / "index.db"
 
         if include_dirty:
             click.echo("note: --include-dirty is reserved for a future release; ignored.")
@@ -1663,7 +1663,7 @@ def register(group: click.Group) -> None:
 
 - [ ] **Step 9.4: Wire it into `cli/main.py`**
 
-Replace `src/repolens/cli/main.py` with:
+Replace `src/yapdex/cli/main.py` with:
 
 ```python
 """click root group."""
@@ -1671,19 +1671,19 @@ from __future__ import annotations
 
 import click
 
-from repolens import __version__
+from yapdex import __version__
 
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
-@click.version_option(__version__, prog_name="repolens")
+@click.version_option(__version__, prog_name="yapdex")
 def cli() -> None:
-    """repolens — local-first MCP code index."""
+    """yapdex — local-first MCP code index."""
 
 
-from repolens.cli.doctor import register as _register_doctor  # noqa: E402
-from repolens.cli.init import register as _register_init  # noqa: E402
-from repolens.cli.reindex import register as _register_reindex  # noqa: E402
-from repolens.cli.version import register as _register_version  # noqa: E402
+from yapdex.cli.doctor import register as _register_doctor  # noqa: E402
+from yapdex.cli.init import register as _register_init  # noqa: E402
+from yapdex.cli.reindex import register as _register_reindex  # noqa: E402
+from yapdex.cli.version import register as _register_version  # noqa: E402
 
 _register_version(cli)
 _register_init(cli)
@@ -1701,9 +1701,9 @@ The first test (`test_reindex_after_init_picks_up_changes`) will pass after Task
 - [ ] **Step 9.6: Commit**
 
 ```bash
-.venv/Scripts/python.exe -m ruff check src/repolens/cli tests/cli
-git add src/repolens/cli/reindex.py src/repolens/cli/main.py tests/cli/test_reindex.py
-git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(cli): 'repolens reindex' (incremental, --rebuild, --include-dirty)"
+.venv/Scripts/python.exe -m ruff check src/yapdex/cli tests/cli
+git add src/yapdex/cli/reindex.py src/yapdex/cli/main.py tests/cli/test_reindex.py
+git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(cli): 'yapdex reindex' (incremental, --rebuild, --include-dirty)"
 ```
 
 ---
@@ -1711,19 +1711,19 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(cli): 'repolens
 ## Task 10: Git-hooks installer
 
 **Files:**
-- Create: `src/repolens/hooks/__init__.py`
-- Create: `src/repolens/hooks/install.py`
+- Create: `src/yapdex/hooks/__init__.py`
+- Create: `src/yapdex/hooks/install.py`
 - Create: `tests/hooks/__init__.py`
 - Create: `tests/hooks/test_install.py`
 
-Three hooks (post-commit, post-merge, post-checkout) all run a non-blocking `python -m repolens reindex` so the index stays current. The installer is idempotent: each hook script is wrapped in a sentinel comment block so we can update or remove our additions without clobbering user content.
+Three hooks (post-commit, post-merge, post-checkout) all run a non-blocking `python -m yapdex reindex` so the index stays current. The installer is idempotent: each hook script is wrapped in a sentinel comment block so we can update or remove our additions without clobbering user content.
 
 - [ ] **Step 10.1: Create empty packages**
 
 ```bash
 cd "D:/project_something"
-mkdir src/repolens/hooks tests/hooks
-type nul > src/repolens/hooks/__init__.py
+mkdir src/yapdex/hooks tests/hooks
+type nul > src/yapdex/hooks/__init__.py
 type nul > tests/hooks/__init__.py
 ```
 
@@ -1739,7 +1739,7 @@ from pathlib import Path
 
 import pytest
 
-from repolens.hooks.install import (
+from yapdex.hooks.install import (
     HOOK_NAMES,
     install_hooks,
     uninstall_hooks,
@@ -1757,8 +1757,8 @@ def test_install_creates_each_hook(tmp_path: Path):
         p = tmp_path / ".git" / "hooks" / name
         assert p.exists(), f"hook missing: {name}"
         body = p.read_text()
-        assert "REPOLENS_HOOK_MARKER" in body
-        assert "repolens" in body
+        assert "YAPDEX_HOOK_MARKER" in body
+        assert "yapdex" in body
 
 
 def test_install_is_idempotent(tmp_path: Path):
@@ -1780,7 +1780,7 @@ def test_install_preserves_existing_user_hook(tmp_path: Path):
     install_hooks(tmp_path)
     body = p.read_text()
     assert "echo 'user hook ran'" in body  # User content preserved.
-    assert "REPOLENS_HOOK_MARKER" in body  # Our block appended.
+    assert "YAPDEX_HOOK_MARKER" in body  # Our block appended.
 
 
 def test_uninstall_removes_only_our_block(tmp_path: Path):
@@ -1791,7 +1791,7 @@ def test_uninstall_removes_only_our_block(tmp_path: Path):
     uninstall_hooks(tmp_path)
     body = p.read_text()
     assert "echo 'user hook ran'" in body
-    assert "REPOLENS_HOOK_MARKER" not in body
+    assert "YAPDEX_HOOK_MARKER" not in body
 
 
 def test_install_errors_on_non_git_dir(tmp_path: Path):
@@ -1807,7 +1807,7 @@ Expected: 5 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 10.4: Implement the installer**
 
-Create `src/repolens/hooks/install.py`:
+Create `src/yapdex/hooks/install.py`:
 
 ```python
 """Install/uninstall idempotent git hooks for automatic reindexing."""
@@ -1819,13 +1819,13 @@ from pathlib import Path
 
 HOOK_NAMES: tuple[str, ...] = ("post-commit", "post-merge", "post-checkout")
 
-_MARKER_BEGIN = "# >>> REPOLENS_HOOK_MARKER >>>"
-_MARKER_END = "# <<< REPOLENS_HOOK_MARKER <<<"
+_MARKER_BEGIN = "# >>> YAPDEX_HOOK_MARKER >>>"
+_MARKER_END = "# <<< YAPDEX_HOOK_MARKER <<<"
 
 _HOOK_BODY = (
     f"{_MARKER_BEGIN}\n"
-    "# Auto-installed by `repolens init`. Edit the markers to remove. Non-blocking.\n"
-    "python -m repolens reindex >/dev/null 2>&1 || true\n"
+    "# Auto-installed by `yapdex init`. Edit the markers to remove. Non-blocking.\n"
+    "python -m yapdex reindex >/dev/null 2>&1 || true\n"
     f"{_MARKER_END}\n"
 )
 
@@ -1838,7 +1838,7 @@ def _hooks_dir(repo: Path) -> Path:
 
 
 def _strip_existing_block(content: str) -> str:
-    """Remove any existing REPOLENS_HOOK_MARKER block (and a trailing newline)."""
+    """Remove any existing YAPDEX_HOOK_MARKER block (and a trailing newline)."""
     out_lines: list[str] = []
     skipping = False
     for line in content.splitlines(keepends=False):
@@ -1858,10 +1858,10 @@ def _strip_existing_block(content: str) -> str:
 
 
 def install_hooks(repo: Path) -> None:
-    """Install (or refresh) repolens hooks. Idempotent.
+    """Install (or refresh) yapdex hooks. Idempotent.
 
     Preserves any pre-existing user content in the hook file; only the
-    REPOLENS_HOOK_MARKER block is overwritten. New hook files get a `#!/bin/sh`
+    YAPDEX_HOOK_MARKER block is overwritten. New hook files get a `#!/bin/sh`
     shebang and are made executable (chmod +x on Unix).
     """
     hooks = _hooks_dir(repo)
@@ -1881,7 +1881,7 @@ def install_hooks(repo: Path) -> None:
 
 
 def uninstall_hooks(repo: Path) -> None:
-    """Remove only the REPOLENS_HOOK_MARKER block from each hook file.
+    """Remove only the YAPDEX_HOOK_MARKER block from each hook file.
 
     User-authored content is preserved. Files that become empty after removal
     are deleted; files that retained content are kept.
@@ -1899,12 +1899,12 @@ def uninstall_hooks(repo: Path) -> None:
             path.write_text(cleaned + "\n", encoding="utf-8")
 ```
 
-- [ ] **Step 10.5: Wire `--no-hooks` into `repolens init`**
+- [ ] **Step 10.5: Wire `--no-hooks` into `yapdex init`**
 
-Replace `src/repolens/cli/init.py` with:
+Replace `src/yapdex/cli/init.py` with:
 
 ```python
-"""`repolens init` — build the L1 index."""
+"""`yapdex init` — build the L1 index."""
 from __future__ import annotations
 
 import time
@@ -1912,10 +1912,10 @@ from pathlib import Path
 
 import click
 
-from repolens.hooks.install import install_hooks
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import SchemaTooNewError, open_store
-from repolens.util.git import head_commit_hash
+from yapdex.hooks.install import install_hooks
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import SchemaTooNewError, open_store
+from yapdex.util.git import head_commit_hash
 
 
 def register(group: click.Group) -> None:
@@ -1934,7 +1934,7 @@ def register(group: click.Group) -> None:
                 f"{repo_path} is not a git repository (or has no commits)."
             )
 
-        db_path = repo_path / ".repolens" / "index.db"
+        db_path = repo_path / ".yapdex" / "index.db"
         click.echo(f"Indexing {repo_path} @ {commit[:12]}...")
 
         t0 = time.monotonic()
@@ -1977,8 +1977,8 @@ Expected: 5 + 2 + 3 = 10 passed.
 
 ```bash
 .venv/Scripts/python.exe -m ruff check src tests
-git add src/repolens/hooks src/repolens/cli/init.py tests/hooks
-git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(hooks): idempotent git-hook installer + 'repolens init' --no-hooks"
+git add src/yapdex/hooks src/yapdex/cli/init.py tests/hooks
+git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(hooks): idempotent git-hook installer + 'yapdex init' --no-hooks"
 ```
 
 ---
@@ -1993,7 +1993,7 @@ The Plan-01 init test asserts the index is built; it now also runs in the defaul
 - [ ] **Step 11.1: Append two tests to `tests/cli/test_init.py`**
 
 ```python
-from repolens.hooks.install import HOOK_NAMES
+from yapdex.hooks.install import HOOK_NAMES
 
 
 def test_init_installs_hooks_by_default(tiny_repo_path: Path, tmp_path: Path):
@@ -2056,8 +2056,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
-from repolens.store.connection import open_store
+from yapdex.cli.main import cli
+from yapdex.store.connection import open_store
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
@@ -2088,7 +2088,7 @@ def test_incremental_picks_up_new_function(tiny_repo_path: Path, tmp_path: Path)
     res2 = runner.invoke(cli, ["reindex", "--repo", str(work)])
     assert res2.exit_code == 0, res2.output
 
-    conn = open_store(work / ".repolens" / "index.db")
+    conn = open_store(work / ".yapdex" / "index.db")
     try:
         row = conn.execute(
             "SELECT qualified_name FROM symbols WHERE qualified_name = ?",
@@ -2118,7 +2118,7 @@ def test_incremental_handles_rename(tiny_repo_path: Path, tmp_path: Path):
 
     runner.invoke(cli, ["reindex", "--repo", str(work)])
 
-    conn = open_store(work / ".repolens" / "index.db")
+    conn = open_store(work / ".yapdex" / "index.db")
     try:
         # Old qnames gone.
         old = conn.execute(
@@ -2146,7 +2146,7 @@ Expected: every test passes, no collection errors.
 
 - [ ] **Step 12.4: Run the full suite with coverage**
 
-Run: `cd D:/project_something && .venv/Scripts/python.exe -m pytest --cov=src/repolens --cov-report=term-missing 2>&1 | tail -25`
+Run: `cd D:/project_something && .venv/Scripts/python.exe -m pytest --cov=src/yapdex --cov-report=term-missing 2>&1 | tail -25`
 Expected: total coverage ≥ 85%; new modules (`incremental/`, `hooks/`) ≥ 85% each.
 
 - [ ] **Step 12.5: Run ruff**
@@ -2171,7 +2171,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "test: end-to-end inc
 - [ ] **Step 13.1: Replace README contents with**
 
 ```markdown
-# repolens
+# yapdex
 
 Local-first MCP server that gives AI agents a token-efficient semantic codebase index.
 
@@ -2192,25 +2192,25 @@ python -m venv .venv
 
 ```bash
 cd /path/to/your/python/repo
-python -m repolens init        # builds .repolens/index.db; installs git hooks
+python -m yapdex init        # builds .yapdex/index.db; installs git hooks
 # ... edit and commit normally ...
-python -m repolens doctor      # report stats; hooks reindex automatically on commit
-python -m repolens reindex     # manual incremental update (also runs after rebase/reset)
-python -m repolens reindex --rebuild   # force a full rebuild
+python -m yapdex doctor      # report stats; hooks reindex automatically on commit
+python -m yapdex reindex     # manual incremental update (also runs after rebase/reset)
+python -m yapdex reindex --rebuild   # force a full rebuild
 ```
 
-If you don't want git hooks, pass `--no-hooks` to `repolens init` and run `repolens reindex` yourself.
+If you don't want git hooks, pass `--no-hooks` to `yapdex init` and run `yapdex reindex` yourself.
 
 ## Roadmap
 
 | Plan | Status | Description |
 |---|---|---|
-| 01 — L1 indexer foundation | done | `repolens init` builds a queryable SQLite index |
+| 01 — L1 indexer foundation | done | `yapdex init` builds a queryable SQLite index |
 | 02 — Incremental reindex + git hooks | done | diff-driven updates, post-commit hooks |
 | 03 — MCP server + 7 tools | upcoming | AI consumption surface |
 | 04 — L2 lazy semantic cache + delta computer | upcoming | Ollama-backed summaries |
 | 05 — L3 embeddings (deferred to v2 if needed) | deferred | conceptual queries via FTS5 in v1 |
-| 06 — `repolens-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
+| 06 — `yapdex-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
 | 07 — Polish + docs + demo | upcoming | publish + market |
 
 ## License
@@ -2227,7 +2227,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "docs: README updated
 
 ---
 
-## Task 14: Dogfooding — run incremental reindex against repolens itself
+## Task 14: Dogfooding — run incremental reindex against yapdex itself
 
 **Files:** none modified — diagnostic only.
 
@@ -2237,11 +2237,11 @@ The Plan-01 dogfooding caught the `src/`-layout qname bug. Repeat the same exerc
 
 ```bash
 cd "D:/project_something"
-rm -rf .repolens
-.venv/Scripts/python.exe -m repolens init --repo .
+rm -rf .yapdex
+.venv/Scripts/python.exe -m yapdex init --repo .
 ```
 
-Expected: builds index, installs hooks (`.git/hooks/post-commit` etc. now contain a `REPOLENS_HOOK_MARKER` block).
+Expected: builds index, installs hooks (`.git/hooks/post-commit` etc. now contain a `YAPDEX_HOOK_MARKER` block).
 
 - [ ] **Step 14.2: Make a small commit and confirm the hook fires**
 
@@ -2254,7 +2254,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "test: dogfood touch"
 The hook will run silently (`>/dev/null 2>&1 || true`). Verify the index updated:
 
 ```bash
-.venv/Scripts/python.exe -m repolens doctor --repo . | head -3
+.venv/Scripts/python.exe -m yapdex doctor --repo . | head -3
 ```
 
 Expected: `last_indexed_commit` matches the newly created commit's SHA. Compare against `git rev-parse HEAD`.
@@ -2262,7 +2262,7 @@ Expected: `last_indexed_commit` matches the newly created commit's SHA. Compare 
 - [ ] **Step 14.3: Manually re-run incremental and confirm no work**
 
 ```bash
-.venv/Scripts/python.exe -m repolens reindex --repo .
+.venv/Scripts/python.exe -m yapdex reindex --repo .
 ```
 
 Expected: `incremental: 0 files reindexed, 0 dropped, in <small>s` (or similar — already at HEAD).
@@ -2272,10 +2272,10 @@ Expected: `incremental: 0 files reindexed, 0 dropped, in <small>s` (or similar �
 ```bash
 .venv/Scripts/python.exe -c "
 from pathlib import Path
-p = Path('src/repolens/util/__init__.py')
+p = Path('src/yapdex/util/__init__.py')
 p.write_text('# dogfood marker\n')
 "
-git add src/repolens/util/__init__.py
+git add src/yapdex/util/__init__.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "test: dogfood mutate"
 ```
 
@@ -2284,7 +2284,7 @@ The hook fires. Then:
 ```bash
 .venv/Scripts/python.exe -c "
 import sqlite3
-conn = sqlite3.connect('.repolens/index.db')
+conn = sqlite3.connect('.yapdex/index.db')
 conn.row_factory = sqlite3.Row
 row = conn.execute('SELECT value FROM meta WHERE key=?', ('last_indexed_commit',)).fetchone()
 print('last_indexed_commit:', row['value'])
@@ -2299,14 +2299,14 @@ Expected: both values match.
 
 ```bash
 git reset --hard HEAD~3
-.venv/Scripts/python.exe -m repolens reindex --repo .
+.venv/Scripts/python.exe -m yapdex reindex --repo .
 ```
 
 Expected: output mentions "full rebuild (drift...)". Index now matches the older commit. Then revert:
 
 ```bash
 git reset --hard <ORIGINAL_HEAD_SHA>
-.venv/Scripts/python.exe -m repolens reindex --repo .
+.venv/Scripts/python.exe -m yapdex reindex --repo .
 ```
 
 (Use the SHA from `.git/ORIG_HEAD` or your shell history.) Expected: another full rebuild.
@@ -2324,10 +2324,10 @@ After Task 14, you should have:
 - New modules: `incremental/`, `hooks/`, `cli/reindex.py`.
 - Schema bumped to v2 with a forward migration that doesn't force users to rebuild.
 - All Plan 01 tests still pass; ~25–30 new tests added.
-- `python -m repolens reindex` works end-to-end on a real repo, including modify, delete, and rename cases.
+- `python -m yapdex reindex` works end-to-end on a real repo, including modify, delete, and rename cases.
 - Git hooks fire on every commit, keeping the index live without user action.
 - Drift detection correctly falls back to `full_reindex` on `git reset --hard` / `rebase`.
 
-**What ships at end of Plan 02:** the user can `repolens init`, then never run another repolens command — the index stays current automatically. Hooks are non-blocking (commit speed unaffected). The `commit_history` table is now populated, ready for the `changes_since` MCP tool that Plan 03 will expose.
+**What ships at end of Plan 02:** the user can `yapdex init`, then never run another yapdex command — the index stays current automatically. Hooks are non-blocking (commit speed unaffected). The `commit_history` table is now populated, ready for the `changes_since` MCP tool that Plan 03 will expose.
 
 **What's still deferred:** all MCP server code (Plan 03), all LLM/Ollama usage (Plan 04), all benchmark code (Plan 06).

@@ -9,7 +9,7 @@ Set Height 620
 Set Padding 18
 Set TypingSpeed 35ms
 
-Type "# repolens vs grep — same question, same model, same machine."
+Type "# yapdex vs grep — same question, same model, same machine."
 Enter
 Sleep 500ms
 
@@ -17,11 +17,11 @@ Type "# Question: Where is `full_reindex` defined?"
 Enter
 Sleep 700ms
 
-Type "python -m repolens bench --runners grep --questions-dir benchmarks/questions --repolens-self ."
+Type "python -m yapdex bench --runners grep --questions-dir benchmarks/questions --yapdex-self ."
 Enter
 Sleep 8s
 
-Type "python -m repolens bench --runners repolens --questions-dir benchmarks/questions --repolens-self ."
+Type "python -m yapdex bench --runners yapdex --questions-dir benchmarks/questions --yapdex-self ."
 Enter
 Sleep 8s
 
