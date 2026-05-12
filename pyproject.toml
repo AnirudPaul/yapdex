@@ -1,5 +1,5 @@
 [project]
-name = "repolens"
+name = "yapdex"
 version = "0.0.1"
 description = "Local-first MCP server giving AI agents a token-efficient semantic codebase index."
 readme = "README.md"
@@ -31,7 +31,7 @@ dev = [
 ]
 
 [project.scripts]
-repolens = "repolens.cli.main:cli"
+yapdex = "yapdex.cli.main:cli"
 
 [build-system]
 requires = ["setuptools>=68"]

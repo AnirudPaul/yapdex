@@ -1,4 +1,4 @@
-from repolens.constants import (
+from yapdex.constants import (
     DEFAULT_OLLAMA_MODEL,
     DEFAULT_OLLAMA_URL,
     ROLE_TAGS,

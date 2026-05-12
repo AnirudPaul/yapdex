@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
-from repolens.util.git import head_commit_hash
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import open_store
+from yapdex.util.git import head_commit_hash
 
 
 @pytest.fixture
@@ -18,7 +18,7 @@ def indexed_repo(
 ) -> Iterator[tuple[Path, sqlite3.Connection]]:
     """Materialize tiny_python_repo as a git repo, run full_reindex, yield (repo, conn)."""
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     full_reindex(repo_root=repo, db_path=db, commit_hash=head_commit_hash(repo))
     conn = open_store(db)
     try:

@@ -1,5 +1,5 @@
-from repolens.bench.judge import judge
-from repolens.bench.types import Question
+from yapdex.bench.judge import judge
+from yapdex.bench.types import Question
 
 
 def test_judge_matches_expected_symbol():

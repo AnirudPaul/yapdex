@@ -2,15 +2,15 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from repolens.incremental.drift import is_drifted
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
-from repolens.util.git import head_commit_hash
+from yapdex.incremental.drift import is_drifted
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import open_store
+from yapdex.util.git import head_commit_hash
 
 
 def test_no_drift_after_clean_index(git_python_repo: Callable[[], Path]):
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     head = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=head)
 
@@ -23,7 +23,7 @@ def test_no_drift_after_clean_index(git_python_repo: Callable[[], Path]):
 
 def test_drift_when_content_hash_mismatches(git_python_repo: Callable[[], Path]):
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     head = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=head)
 
@@ -43,7 +43,7 @@ def test_drift_when_content_hash_mismatches(git_python_repo: Callable[[], Path])
 
 def test_drift_when_last_indexed_commit_unknown(git_python_repo: Callable[[], Path]):
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     head = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=head)
 
@@ -58,7 +58,7 @@ def test_drift_when_last_indexed_commit_unknown(git_python_repo: Callable[[], Pa
 def test_drift_when_jump_exceeds_horizon(git_python_repo: Callable[[], Path]):
     """A commit jump far past the configured horizon triggers drift."""
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     head = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=head)
 

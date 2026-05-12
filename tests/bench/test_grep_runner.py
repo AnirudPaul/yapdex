@@ -1,8 +1,8 @@
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from repolens.bench.runners.grep_runner import GrepRunner
-from repolens.bench.types import Question
+from yapdex.bench.runners.grep_runner import GrepRunner
+from yapdex.bench.types import Question
 
 
 def _mock_client_returning(responses):

@@ -1,4 +1,4 @@
-from repolens.bench.types import Question, RunResult
+from yapdex.bench.types import Question, RunResult
 
 
 def test_question_required_fields():
@@ -37,7 +37,7 @@ def test_run_result_shape():
 
 def test_run_result_timeout_default():
     r = RunResult(
-        question_id="q002", runner="repolens", repo="click",
+        question_id="q002", runner="yapdex", repo="click",
         response="", tokens_in=0, tokens_out=0, tool_calls=0,
         wall_clock_ms=60000,
     )

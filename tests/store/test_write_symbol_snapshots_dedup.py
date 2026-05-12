@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from repolens.store.connection import open_store
-from repolens.store.writes import write_symbol_snapshots
+from yapdex.store.connection import open_store
+from yapdex.store.writes import write_symbol_snapshots
 
 
 @pytest.fixture

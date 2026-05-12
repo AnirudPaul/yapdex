@@ -1,4 +1,4 @@
-from repolens.server.tools.drill import drill
+from yapdex.server.tools.drill import drill
 
 
 def test_drill_level_1_returns_metadata(indexed_repo):
@@ -13,7 +13,7 @@ def test_drill_level_1_returns_metadata(indexed_repo):
 
 def test_drill_level_2_returns_cached_summary(indexed_repo):
     """When L2 is populated, level=2 returns the summary."""
-    from repolens.store.writes import upsert_semantic_cache
+    from yapdex.store.writes import upsert_semantic_cache
     repo, conn = indexed_repo
 
     row = conn.execute(

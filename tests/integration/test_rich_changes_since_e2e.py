@@ -39,7 +39,7 @@ async def test_changes_since_returns_signature_change(tiny_repo_path: Path, tmp_
     _git(work, "add", "-A")
     _git(work, "commit", "-m", "init")
     subprocess.run(
-        [sys.executable, "-m", "repolens", "init", "--repo", str(work), "--no-hooks"],
+        [sys.executable, "-m", "yapdex", "init", "--repo", str(work), "--no-hooks"],
         check=True, capture_output=True,
     )
 
@@ -58,7 +58,7 @@ async def test_changes_since_returns_signature_change(tiny_repo_path: Path, tmp_
     _git(work, "add", "-A")
     _git(work, "commit", "-m", "add audit kwarg")
     subprocess.run(
-        [sys.executable, "-m", "repolens", "reindex", "--repo", str(work)],
+        [sys.executable, "-m", "yapdex", "reindex", "--repo", str(work)],
         check=True, capture_output=True,
     )
 
@@ -67,7 +67,7 @@ async def test_changes_since_returns_signature_change(tiny_repo_path: Path, tmp_
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "repolens", "serve", "--repo", str(work), "--no-l2"],
+        args=["-m", "yapdex", "serve", "--repo", str(work), "--no-l2"],
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:

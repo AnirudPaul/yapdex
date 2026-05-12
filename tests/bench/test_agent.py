@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 
 import pytest  # noqa: F401
 
-from repolens.bench.agent import (
+from yapdex.bench.agent import (
     _ANSWER_LINE,
     _SYSTEM_PROMPT,
     _TOOL_LINE,
@@ -176,7 +176,7 @@ def test_run_agent_rejects_first_turn_answer_without_tool_use():
     """If the model emits ANSWER on turn 1 with zero tool calls, the agent
     must NOT accept it — must re-prompt and force a tool call.
     """
-    from repolens.bench.agent import AgentTool, run_agent
+    from yapdex.bench.agent import AgentTool, run_agent
 
     # Mock client that emits ANSWER on turn 1, then a real tool call on turn 2.
     class MockClient:
@@ -214,7 +214,7 @@ def test_run_agent_accepts_first_turn_answer_when_no_tools():
     """If the runner has no tools at all, the first-turn ANSWER is fine
     (the agent has nothing else to do).
     """
-    from repolens.bench.agent import run_agent
+    from yapdex.bench.agent import run_agent
 
     class MockClient:
         def chat(self, *, messages):
@@ -232,7 +232,7 @@ def test_run_agent_eventually_accepts_persistent_tooless_answer():
     """If the model is stubbornly tool-free, after MAX_TOOLESS_REJECTIONS
     we accept the answer rather than loop forever.
     """
-    from repolens.bench.agent import AgentTool, run_agent
+    from yapdex.bench.agent import AgentTool, run_agent
 
     class MockClient:
         def __init__(self):
@@ -255,7 +255,7 @@ def test_run_agent_eventually_accepts_persistent_tooless_answer():
 
 def test_system_prompt_has_first_turn_rule():
     """The prompt must explicitly forbid first-turn ANSWER."""
-    from repolens.bench.agent import _SYSTEM_PROMPT
+    from yapdex.bench.agent import _SYSTEM_PROMPT
     rendered = _SYSTEM_PROMPT.format(tool_descriptions="  - dummy: desc")
     text = rendered.lower()
     assert "first response" in text and "tool:" in text

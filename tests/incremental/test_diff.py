@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from repolens.incremental.diff import diff_files_between
+from yapdex.incremental.diff import diff_files_between
 
 
 def test_modified_file(git_python_repo: Callable[[], Path]):

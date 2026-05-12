@@ -22,7 +22,7 @@ def _make_indexed_repo(tiny_repo_path: Path, work: Path) -> None:
     _git(work, "add", "-A")
     _git(work, "commit", "-m", "init")
     subprocess.run(
-        [sys.executable, "-m", "repolens", "init", "--repo", str(work), "--no-hooks"],
+        [sys.executable, "-m", "yapdex", "init", "--repo", str(work), "--no-hooks"],
         check=True, capture_output=True,
     )
 
@@ -38,7 +38,7 @@ async def test_mcp_server_lists_seven_tools(tiny_repo_path: Path, tmp_path: Path
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "repolens", "serve", "--repo", str(work)],
+        args=["-m", "yapdex", "serve", "--repo", str(work)],
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
@@ -62,7 +62,7 @@ async def test_mcp_pinpoint_returns_authenticate(tiny_repo_path: Path, tmp_path:
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "repolens", "serve", "--repo", str(work)],
+        args=["-m", "yapdex", "serve", "--repo", str(work)],
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:

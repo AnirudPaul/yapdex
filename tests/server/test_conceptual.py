@@ -1,4 +1,4 @@
-from repolens.server.tools.conceptual import conceptual
+from yapdex.server.tools.conceptual import conceptual
 
 
 def test_conceptual_finds_by_keyword_in_qualified_name(indexed_repo):
@@ -47,7 +47,7 @@ def test_conceptual_multi_word_uses_or_not_and(indexed_repo):
 
 def test_conceptual_prefers_l2_summary_match(indexed_repo):
     """L2 summary text should outrank L1 name-only matches."""
-    from repolens.store.writes import upsert_semantic_cache
+    from yapdex.store.writes import upsert_semantic_cache
     _, conn = indexed_repo
 
     row = conn.execute(

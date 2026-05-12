@@ -2,11 +2,11 @@ from unittest.mock import patch
 
 import pytest  # noqa: F401
 
-from repolens.bench.runners.aider_runner import (
+from yapdex.bench.runners.aider_runner import (
     AiderRunner,
     _parse_aider_stdout_tokens,
 )
-from repolens.bench.types import Question
+from yapdex.bench.types import Question
 
 
 def test_parse_aider_stdout_tokens_finds_summary():
@@ -31,7 +31,7 @@ def test_aider_runner_errors_when_aider_not_installed(tmp_path):
         id="q1", repo="x", category="pinpoint", difficulty="easy",
         question="?", expected_symbols=["x"],
     )
-    with patch("repolens.bench.runners.aider_runner.shutil.which", return_value=None):
+    with patch("yapdex.bench.runners.aider_runner.shutil.which", return_value=None):
         r = runner.run(q, repo_path=tmp_path)
     assert r.error is not None
     assert "aider" in r.error.lower()

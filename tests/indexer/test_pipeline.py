@@ -1,11 +1,11 @@
 from pathlib import Path
 
-from repolens.indexer.pipeline import _module_dotted_for_python, index_one_file
+from yapdex.indexer.pipeline import _module_dotted_for_python, index_one_file
 
 
 def test_module_dotted_strips_src_layout_prefix():
     """src/ and lib/ are packaging conventions, not part of the import path."""
-    assert _module_dotted_for_python("src/repolens/cli/main.py") == "repolens.cli.main"
+    assert _module_dotted_for_python("src/yapdex/cli/main.py") == "yapdex.cli.main"
     assert _module_dotted_for_python("lib/foo/bar.py") == "foo.bar"
 
 
@@ -15,7 +15,7 @@ def test_module_dotted_no_strip_when_not_layout_prefix():
 
 
 def test_module_dotted_strips_init():
-    assert _module_dotted_for_python("src/repolens/__init__.py") == "repolens"
+    assert _module_dotted_for_python("src/yapdex/__init__.py") == "yapdex"
     assert _module_dotted_for_python("pkg/__init__.py") == "pkg"
 
 

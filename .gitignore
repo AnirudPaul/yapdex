@@ -1,5 +1,5 @@
-# repolens runtime artifacts
-.repolens/
+# yapdex runtime artifacts
+.yapdex/
 
 # Python
 __pycache__/

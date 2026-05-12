@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
-from repolens.store.connection import open_store
+from yapdex.cli.main import cli
+from yapdex.store.connection import open_store
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
@@ -39,7 +39,7 @@ def test_incremental_picks_up_new_function(tiny_repo_path: Path, tmp_path: Path)
     res2 = runner.invoke(cli, ["reindex", "--repo", str(work)])
     assert res2.exit_code == 0, res2.output
 
-    conn = open_store(work / ".repolens" / "index.db")
+    conn = open_store(work / ".yapdex" / "index.db")
     try:
         row = conn.execute(
             "SELECT qualified_name FROM symbols WHERE qualified_name = ?",
@@ -69,7 +69,7 @@ def test_incremental_handles_rename(tiny_repo_path: Path, tmp_path: Path):
 
     runner.invoke(cli, ["reindex", "--repo", str(work)])
 
-    conn = open_store(work / ".repolens" / "index.db")
+    conn = open_store(work / ".yapdex" / "index.db")
     try:
         old = conn.execute(
             "SELECT qualified_name FROM symbols WHERE qualified_name LIKE 'pkg.db.%'"

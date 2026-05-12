@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from repolens.bench.loader import load_questions_from_dir
+from yapdex.bench.loader import load_questions_from_dir
 
 
 def test_load_questions_from_dir(tmp_path: Path):
@@ -19,7 +19,7 @@ def test_load_questions_from_dir(tmp_path: Path):
 """)
     (yaml_dir / "b.yaml").write_text("""\
 - id: q002
-  repo: repolens_self
+  repo: yapdex_self
   category: conceptual
   difficulty: medium
   question: Where is rate limiting?

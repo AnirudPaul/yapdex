@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from repolens.parsers.python_parser import parse_python
-from repolens.resolver.jedi_resolver import resolve_python
+from yapdex.parsers.python_parser import parse_python
+from yapdex.resolver.jedi_resolver import resolve_python
 
 
 def test_resolves_call_to_local_function(tiny_repo_path: Path):

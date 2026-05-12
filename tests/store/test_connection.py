@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from repolens.store.connection import (
+from yapdex.store.connection import (
     SchemaTooNewError,
     open_store,
 )
-from repolens.store.schema import SCHEMA_VERSION
+from yapdex.store.schema import SCHEMA_VERSION
 
 
 def test_open_creates_db_file(tmp_db_path: Path):

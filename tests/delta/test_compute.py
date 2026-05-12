@@ -1,8 +1,8 @@
 """Unit tests for the delta computer. Seeds snapshot rows directly."""
 from pathlib import Path
 
-from repolens.delta.compute import compute_delta
-from repolens.store.connection import open_store
+from yapdex.delta.compute import compute_delta
+from yapdex.store.connection import open_store
 
 
 def _seed_symbol_snapshot(

@@ -1,6 +1,6 @@
 
-from repolens.bench.orchestrator import run_benchmark
-from repolens.bench.types import Question, RunResult
+from yapdex.bench.orchestrator import run_benchmark
+from yapdex.bench.types import Question, RunResult
 
 
 class _StubRunner:
@@ -25,11 +25,11 @@ def test_run_benchmark_runs_every_question_against_every_runner(tmp_path):
                  question="?", expected_symbols=["x"]),
     ]
     repos = {"r": tmp_path}
-    runners = [_StubRunner("grep"), _StubRunner("repolens")]
+    runners = [_StubRunner("grep"), _StubRunner("yapdex")]
     results = run_benchmark(questions=questions, runners=runners, repos=repos)
     assert len(results) == 4
     by_runner = {r.runner for r in results}
-    assert by_runner == {"grep", "repolens"}
+    assert by_runner == {"grep", "yapdex"}
 
 
 def test_run_benchmark_skips_questions_with_unknown_repo(tmp_path):

@@ -1,5 +1,5 @@
 """Tests for the callers tool."""
-from repolens.server.tools.callers import callers
+from yapdex.server.tools.callers import callers
 
 
 def test_callers_finds_direct_caller(indexed_repo):

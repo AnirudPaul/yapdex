@@ -5,19 +5,19 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from repolens.indexer.orchestrator import full_reindex
-from repolens.semantic.generator import generate_for_symbol
-from repolens.semantic.ollama import OllamaError
-from repolens.store.connection import open_store
-from repolens.store.writes import enqueue_l2
-from repolens.util.git import head_commit_hash
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.semantic.generator import generate_for_symbol
+from yapdex.semantic.ollama import OllamaError
+from yapdex.store.connection import open_store
+from yapdex.store.writes import enqueue_l2
+from yapdex.util.git import head_commit_hash
 
 
 def _make_indexed_repo(git_python_repo) -> Path:
     repo = git_python_repo()
     full_reindex(
         repo_root=repo,
-        db_path=repo / ".repolens" / "index.db",
+        db_path=repo / ".yapdex" / "index.db",
         commit_hash=head_commit_hash(repo),
     )
     return repo
@@ -25,7 +25,7 @@ def _make_indexed_repo(git_python_repo) -> Path:
 
 def test_generate_for_symbol_writes_cache(git_python_repo):
     repo = _make_indexed_repo(git_python_repo)
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     conn = open_store(db)
     try:
         row = conn.execute(
@@ -64,7 +64,7 @@ def test_generate_for_symbol_writes_cache(git_python_repo):
 
 def test_generate_for_symbol_unknown_hash_returns_false(git_python_repo):
     repo = _make_indexed_repo(git_python_repo)
-    conn = open_store(repo / ".repolens" / "index.db")
+    conn = open_store(repo / ".yapdex" / "index.db")
     try:
         ok = generate_for_symbol(
             conn, MagicMock(), content_hash="z" * 64, repo_root=repo,
@@ -76,7 +76,7 @@ def test_generate_for_symbol_unknown_hash_returns_false(git_python_repo):
 
 def test_generate_for_symbol_propagates_ollama_error(git_python_repo):
     repo = _make_indexed_repo(git_python_repo)
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     conn = open_store(db)
     try:
         row = conn.execute(

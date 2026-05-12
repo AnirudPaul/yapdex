@@ -1,6 +1,6 @@
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
+from yapdex.cli.main import cli
 
 
 def test_serve_help_shows_command():
