@@ -1,0 +1,60 @@
+# repolens-self at the indexed commit. We index repolens at the current
+# HEAD before running the bench (so this works on whatever the user is on).
+
+- id: r01
+  repo: repolens_self
+  category: pinpoint
+  difficulty: easy
+  question: |
+    Where is the `full_reindex` function defined in this project?
+  expected_symbols:
+    - "\\bfull_reindex\\b"
+  expected_files:
+    - "**/orchestrator.py"
+
+- id: r02
+  repo: repolens_self
+  category: pinpoint
+  difficulty: easy
+  question: |
+    What function computes the structural delta between two commit snapshots?
+  expected_symbols:
+    - "\\bcompute_delta\\b"
+  expected_files:
+    - "**/compute.py"
+
+- id: r03
+  repo: repolens_self
+  category: conceptual
+  difficulty: medium
+  question: |
+    Where does this project handle detecting "drift" between the committed
+    index state and the working tree?
+  expected_symbols:
+    - "\\b(is_drifted|drift)\\b"
+  expected_files:
+    - "**/drift.py"
+
+- id: r04
+  repo: repolens_self
+  category: compositional
+  difficulty: hard
+  question: |
+    Find the function in src/repolens/incremental that orchestrates an
+    incremental reindex against a git diff.
+  expected_symbols:
+    - "\\bincremental_reindex\\b"
+  expected_files:
+    - "**/reindex.py"
+
+- id: r05
+  repo: repolens_self
+  category: conceptual
+  difficulty: medium
+  question: |
+    Where in this project is the L2 semantic cache populated by an LLM
+    generator?
+  expected_symbols:
+    - "\\b(generate_for_symbol|L2Worker)\\b"
+  expected_files:
+    - "**/generator.py"

@@ -1,0 +1,145 @@
+"""Shared ReAct-style agent loop used by grep_runner and repolens_runner.
+
+The LLM sees a system prompt describing the available tools and the question.
+It emits either:
+  TOOL: <name> {"arg": "value", ...}     — to call a tool
+  ANSWER: <free-text answer>             — to finish
+
+We parse those, execute tool calls, append tool results back into the
+conversation, and repeat until ANSWER or max_turns.
+
+Tokens are summed across all turns from Ollama's `prompt_eval_count` and
+`eval_count` fields.
+"""
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+
+_TOOL_LINE = re.compile(r"^\s*TOOL\s*:\s*(\S+)\s+(.+)$", re.MULTILINE)
+_ANSWER_LINE = re.compile(r"^\s*ANSWER\s*:\s*(.+)$", re.MULTILINE | re.DOTALL)
+
+
+_SYSTEM_PROMPT = """\
+You are answering a question about a codebase. You have access to tools listed below.
+
+To call a tool, emit a single line:
+  TOOL: <tool_name> <JSON args>
+
+When you have the final answer, emit a single line:
+  ANSWER: <your answer>
+
+Always either call a tool OR emit ANSWER. Do not emit prose around these lines.
+Keep answers concise — name the function/file you found.
+
+Available tools:
+{tool_descriptions}
+"""
+
+
+@dataclass
+class AgentTool:
+    name: str
+    description: str
+    run: Callable[[dict], str]
+
+
+@dataclass
+class AgentResult:
+    response: str
+    tokens_in: int
+    tokens_out: int
+    tool_calls: int
+    timeout: bool
+
+
+def _describe(tools: list[AgentTool]) -> str:
+    if not tools:
+        return "  (no tools — answer from prior knowledge)"
+    return "\n".join(f"  - {t.name}: {t.description}" for t in tools)
+
+
+def _parse_first(text: str) -> tuple[str, str, str]:
+    """Return (kind, name_or_empty, body) where kind is 'tool', 'answer', or 'noise'."""
+    m = _TOOL_LINE.search(text)
+    if m:
+        return ("tool", m.group(1), m.group(2))
+    m = _ANSWER_LINE.search(text)
+    if m:
+        return ("answer", "", m.group(1).strip())
+    return ("noise", "", text)
+
+
+def run_agent(
+    client,
+    *,
+    model: str,
+    question: str,
+    tools: list[AgentTool],
+    max_turns: int = 8,
+) -> AgentResult:
+    """Run the agent loop. Returns an AgentResult."""
+    tools_by_name = {t.name: t for t in tools}
+    messages = [
+        {"role": "system", "content": _SYSTEM_PROMPT.format(tool_descriptions=_describe(tools))},
+        {"role": "user", "content": question},
+    ]
+    tokens_in = 0
+    tokens_out = 0
+    tool_calls = 0
+    last_response_text = ""
+
+    for _ in range(max_turns):
+        resp = client.chat(messages=messages)
+        tokens_in += int(resp.get("prompt_eval_count", 0) or 0)
+        tokens_out += int(resp.get("eval_count", 0) or 0)
+        content = resp.get("message", {}).get("content", "") or ""
+        last_response_text = content
+
+        kind, name, body = _parse_first(content)
+        if kind == "answer":
+            return AgentResult(
+                response=body, tokens_in=tokens_in, tokens_out=tokens_out,
+                tool_calls=tool_calls, timeout=False,
+            )
+        if kind == "tool":
+            tool = tools_by_name.get(name)
+            if tool is None:
+                messages.append({"role": "assistant", "content": content})
+                messages.append({
+                    "role": "tool",
+                    "content": f"ERROR: tool {name!r} is unknown. Available: {list(tools_by_name)}",
+                })
+                continue
+            try:
+                args = json.loads(body)
+                if not isinstance(args, dict):
+                    raise ValueError("args must be a JSON object")
+            except (json.JSONDecodeError, ValueError) as e:
+                messages.append({"role": "assistant", "content": content})
+                messages.append({
+                    "role": "tool",
+                    "content": f"ERROR parsing args: {e}. Send JSON like: {{\"key\": \"value\"}}",
+                })
+                continue
+            try:
+                result = tool.run(args)
+            except Exception as e:
+                result = f"ERROR running {name}: {e}"
+            tool_calls += 1
+            messages.append({"role": "assistant", "content": content})
+            messages.append({"role": "tool", "content": str(result)[:4000]})
+            continue
+        # Noise — re-prompt.
+        messages.append({"role": "assistant", "content": content})
+        messages.append({
+            "role": "user",
+            "content": "Please emit either a TOOL: line or an ANSWER: line.",
+        })
+
+    return AgentResult(
+        response=last_response_text, tokens_in=tokens_in, tokens_out=tokens_out,
+        tool_calls=tool_calls, timeout=True,
+    )

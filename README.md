@@ -2,7 +2,7 @@
 
 Local-first MCP server that gives AI agents a token-efficient semantic codebase index.
 
-**Status:** Plan 05 (structural delta computer) complete. See [docs/plans](docs/plans).
+**Status:** Plan 06 (benchmark) complete. See [docs/plans](docs/plans) and [benchmarks/](benchmarks/).
 
 ## Try it (developer install)
 
@@ -29,24 +29,24 @@ Without Ollama, the L2-dependent tools degrade gracefully.
 
 ### Rich `changes_since` deltas
 
-When you ask the AI "what changed since commit X?", `changes_since` returns
-**structural deltas**, not text diffs: added/removed symbols, signature
-changes, added/removed call edges, and renames via content-hash matching
-(detects moves and refactors that preserve function bodies). The rolling
-window covers the last 200 reindexed commits; older cursors fall back to
-file-level diffs with a `CursorUnknown` signal.
+`changes_since` returns structural deltas — added/removed symbols, signature
+changes, added/removed call edges, content-hash renames. See plan-05 docs for
+the v1 rename-detection caveat (content_hash includes the def line).
 
-**v1 rename detection caveat:** content_hash is computed over the whole
-function body including the `def` line, so a pure in-place rename like
-`def foo()` → `def bar()` changes the content_hash and surfaces as
-`[- foo, + bar]` rather than as a rename. Refactors that move functions
-between files without changing their bodies ARE detected. True in-place
-rename detection is a v2 fix (needs a separate body-only hash).
+## Reproducible benchmark vs aider + grep
 
-If you're upgrading from a Plan-04-or-earlier database, run
-`python -m repolens reindex --rebuild` once to populate snapshots for the
-current HEAD. Without this, the rich delta is only available between commits
-both indexed after the upgrade.
+```bash
+ollama pull qwen2.5:7b           # one-time
+python benchmarks/setup_repos.py # one-time: clone click@frozen-sha
+python -m repolens bench         # ~10-20 min on a laptop; writes benchmarks/results/<date>-<sha>.{md,json}
+```
+
+All three runners (`grep`, `aider`, `repolens`) use the same local Ollama
+model for an apples-to-apples comparison. `claude_code` is a stub — Claude
+Code requires `ANTHROPIC_API_KEY`; subclass `ClaudeCodeRunner` in your fork
+to enable.
+
+Latest results live in [`benchmarks/results/`](benchmarks/results/).
 
 ## Hook up to Claude Desktop / Claude Code
 
@@ -72,8 +72,8 @@ Seven tools: `pinpoint`, `callers`, `compositional`, `conceptual`,
 | 02 — Incremental reindex + git hooks | done | diff-driven updates, post-commit hooks |
 | 03 — MCP server + 7 tools | done | AI consumption surface (FastMCP stdio) |
 | 04 — L2 lazy semantic cache | done | Ollama-backed summaries, lazy generation |
-| 05 — Structural delta computer | done | rich `changes_since` (signature changes + edges + content-hash renames) |
-| 06 — `repolens-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
+| 05 — Structural delta computer | done | rich `changes_since` |
+| 06 — `repolens-bench` | done | reproducible benchmark vs aider/grep |
 | 07 — Polish + docs + demo | upcoming | publish + market |
 
 ## License

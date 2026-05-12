@@ -1,0 +1,117 @@
+# Click @ f714d83 (v8.1.7). Questions hand-picked to span categories &
+# difficulties. Expected answers verified manually against the codebase.
+
+- id: c01
+  repo: click
+  category: pinpoint
+  difficulty: easy
+  question: |
+    What is the name of the decorator that registers a function as a Click command?
+  expected_symbols:
+    - "\\bcommand\\b"
+  expected_files:
+    - "**/decorators.py"
+
+- id: c02
+  repo: click
+  category: pinpoint
+  difficulty: easy
+  question: |
+    Which class represents a command-group containing subcommands in Click?
+  expected_symbols:
+    - "\\bGroup\\b"
+  expected_files:
+    - "**/core.py"
+
+- id: c03
+  repo: click
+  category: pinpoint
+  difficulty: medium
+  question: |
+    What function parses a string into a tuple value for the Tuple parameter type?
+  expected_symbols:
+    - "\\b(convert|process_value)\\b"
+  expected_files:
+    - "**/types.py"
+
+- id: c04
+  repo: click
+  category: conceptual
+  difficulty: easy
+  question: |
+    Where does Click handle invoking the user's command callback?
+  expected_symbols:
+    - "\\binvoke\\b"
+  expected_files:
+    - "**/core.py"
+
+- id: c05
+  repo: click
+  category: conceptual
+  difficulty: medium
+  question: |
+    Find the code that handles converting CLI tokens into Python values
+    (the type-conversion layer).
+  expected_symbols:
+    - "\\bconvert\\b"
+  expected_files:
+    - "**/types.py"
+
+- id: c06
+  repo: click
+  category: conceptual
+  difficulty: medium
+  question: |
+    Where does Click display the help text for a command?
+  expected_symbols:
+    - "\\b(format_help|get_help)\\b"
+  expected_files:
+    - "**/core.py"
+
+- id: c07
+  repo: click
+  category: compositional
+  difficulty: medium
+  question: |
+    Name a function that calls echo (Click's print wrapper). Specifically,
+    find a function in src/click/exceptions.py that calls echo.
+  expected_symbols:
+    - "\\b(format_message|show)\\b"
+  expected_files:
+    - "**/exceptions.py"
+
+- id: c08
+  repo: click
+  category: compositional
+  difficulty: hard
+  question: |
+    Find the function or method in `src/click/core.py` responsible for
+    parsing command-line argument tokens via the Parser class.
+  expected_symbols:
+    - "\\b(parse_args|make_context)\\b"
+  expected_files:
+    - "**/core.py"
+
+- id: c09
+  repo: click
+  category: pinpoint
+  difficulty: easy
+  question: |
+    What is the name of the exception raised when a Click command receives
+    an invalid value for an argument?
+  expected_symbols:
+    - "\\bBadParameter\\b"
+  expected_files:
+    - "**/exceptions.py"
+
+- id: c10
+  repo: click
+  category: pinpoint
+  difficulty: medium
+  question: |
+    What function in src/click/utils.py provides a stream-safe print that
+    handles colors and line endings (the implementation of `click.echo`)?
+  expected_symbols:
+    - "\\becho\\b"
+  expected_files:
+    - "**/utils.py"
