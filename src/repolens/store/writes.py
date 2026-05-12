@@ -104,9 +104,14 @@ def write_symbol_snapshots(conn: sqlite3.Connection, *, commit_hash: str) -> Non
     Idempotent — re-running for the same commit replaces existing rows.
     """
     conn.execute("DELETE FROM symbol_snapshots WHERE commit_hash = ?", (commit_hash,))
+    # INSERT OR IGNORE: the `symbols` table allows duplicate qualified_names by
+    # design (e.g. @overload stubs in click.decorators, or conditional defs like
+    # `if sys.platform == 'win32': def foo(): ...`). The snapshot table's
+    # PRIMARY KEY (commit_hash, qualified_name) enforces 'one truth per qname
+    # per commit' - silently keep the first row rather than crash.
     conn.execute(
         """
-        INSERT INTO symbol_snapshots
+        INSERT OR IGNORE INTO symbol_snapshots
             (commit_hash, qualified_name, content_hash, signature,
              file_path, kind, is_public)
         SELECT ?, s.qualified_name, s.content_hash, s.signature,
