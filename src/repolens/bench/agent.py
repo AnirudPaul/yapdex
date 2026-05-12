@@ -25,14 +25,27 @@ _ANSWER_LINE = re.compile(r"^\s*ANSWER\s*:\s*(.+)$", re.MULTILINE | re.DOTALL | 
 _SYSTEM_PROMPT = """\
 You are answering a question about a codebase. You have access to tools listed below.
 
-To call a tool, emit a single line:
+You MUST call at least one tool before answering — the question cannot be answered from
+general knowledge; it requires inspecting THIS codebase.
+
+To call a tool, emit exactly one line on its own:
   TOOL: <tool_name> <JSON args>
 
-When you have the final answer, emit a single line:
-  ANSWER: <your answer>
+When you have the final answer, emit exactly one line on its own:
+  ANSWER: <your answer — name the function/class/file you found>
 
-Always either call a tool OR emit ANSWER. Do not emit prose around these lines.
-Keep answers concise — name the function/file you found.
+CRITICAL RULES:
+- Do NOT emit both a TOOL line and an ANSWER line in the same response. If you have
+  enough information to answer, emit only ANSWER. If you need more information, emit
+  only TOOL.
+- Do not emit any prose around these lines.
+- Keep ANSWER concise — just name the symbol/file. Example: `ANSWER: full_reindex in src/repolens/indexer/orchestrator.py`.
+
+Example session:
+  User: Where is the `parse_url` function defined?
+  Assistant: TOOL: grep {{"pattern": "def parse_url"}}
+  Tool result: src/util/urls.py:14:def parse_url(s: str) -> URL:
+  Assistant: ANSWER: parse_url in src/util/urls.py
 
 Available tools:
 {tool_descriptions}

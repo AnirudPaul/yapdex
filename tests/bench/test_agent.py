@@ -159,3 +159,14 @@ def test_parse_first_answer_only_still_works():
     kind, name, body = _parse_first("ANSWER: hello")
     assert kind == "answer"
     assert body == "hello"
+
+
+def test_system_prompt_requires_tool_use_when_tools_available():
+    """The prompt must explicitly require at least one tool call,
+    and forbid emitting both ANSWER and TOOL in the same response.
+    """
+    rendered = _SYSTEM_PROMPT.format(tool_descriptions="  - grep: ...")
+    assert "MUST call" in rendered or "must call at least one" in rendered.lower()
+    assert "do not also emit" in rendered.lower() or "do not emit both" in rendered.lower()
+    assert "TOOL:" in rendered
+    assert "ANSWER:" in rendered
