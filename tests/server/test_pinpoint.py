@@ -1,4 +1,4 @@
-from repolens.server.tools.pinpoint import pinpoint
+from yapdex.server.tools.pinpoint import pinpoint
 
 
 def test_pinpoint_finds_top_level_function(indexed_repo):

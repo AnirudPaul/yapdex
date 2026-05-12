@@ -1,4 +1,4 @@
-from repolens.server.tools.repo_overview import repo_overview
+from yapdex.server.tools.repo_overview import repo_overview
 
 
 def test_repo_overview_lists_languages_and_packages(indexed_repo):
@@ -12,7 +12,7 @@ def test_repo_overview_lists_languages_and_packages(indexed_repo):
 
 def test_repo_overview_framework_signals_derived_from_role_tags(indexed_repo):
     """When L2 has http_handler / route_handler tags, framework signals appear."""
-    from repolens.store.writes import upsert_semantic_cache
+    from yapdex.store.writes import upsert_semantic_cache
     _, conn = indexed_repo
     rows = conn.execute("SELECT content_hash FROM symbols LIMIT 3").fetchall()
     for r in rows:

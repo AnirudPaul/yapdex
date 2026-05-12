@@ -1,10 +1,10 @@
-# repolens — Plan 03: MCP Server + 7 Tools
+# yapdex — Plan 03: MCP Server + 7 Tools
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ship a stdio MCP server that exposes the seven tools defined in the spec — `pinpoint`, `callers`, `compositional`, `conceptual`, `changes_since`, `drill`, `repo_overview` — backed by the L1 SQLite index built in Plans 01–02. Tools that the spec describes as L1+L2 ship a structural-only v1 that becomes richer once Plan 04 populates the L2 cache.
 
-**Architecture:** A new `server/` package wraps a `FastMCP` instance and registers each tool. Each tool is implemented as a plain Python function that takes pydantic-validated input + a `sqlite3.Connection` and returns a pydantic model — making them unit-testable without spinning up the MCP transport. The CLI gains `repolens serve` for stdio. Schema bumps to v3 to add a `symbols_fts` virtual table backing `conceptual` (FTS5 over L1 signatures + qualified names; Plan 04 will add a richer L2-backed `semantic_cache_fts` and switch `conceptual` to prefer it).
+**Architecture:** A new `server/` package wraps a `FastMCP` instance and registers each tool. Each tool is implemented as a plain Python function that takes pydantic-validated input + a `sqlite3.Connection` and returns a pydantic model — making them unit-testable without spinning up the MCP transport. The CLI gains `yapdex serve` for stdio. Schema bumps to v3 to add a `symbols_fts` virtual table backing `conceptual` (FTS5 over L1 signatures + qualified names; Plan 04 will add a richer L2-backed `semantic_cache_fts` and switch `conceptual` to prefer it).
 
 **Tech Stack:** Python 3.11+, the `mcp` Python SDK (`FastMCP`), pydantic v2, SQLite FTS5 (built-in), pytest.
 
@@ -27,7 +27,7 @@ This plan does NOT call any LLM, does NOT install Ollama, does NOT touch L2 stor
 ## File Structure (created or modified by this plan)
 
 ```
-src/repolens/
+src/yapdex/
 ├── store/
 │   ├── schema.py                  [MODIFIED] bump to v3; add symbols_fts virtual table
 │   └── connection.py              [MODIFIED] register v2→v3 migration
@@ -45,7 +45,7 @@ src/repolens/
 │       ├── drill.py
 │       └── repo_overview.py
 └── cli/
-    ├── serve.py                   [NEW] `repolens serve` command
+    ├── serve.py                   [NEW] `yapdex serve` command
     └── main.py                    [MODIFIED] register serve
 
 tests/
@@ -125,8 +125,8 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "chore(deps): add mcp
 ## Task 2: Schema v3 — `symbols_fts` virtual table
 
 **Files:**
-- Modify: `src/repolens/store/schema.py`
-- Modify: `src/repolens/store/connection.py`
+- Modify: `src/yapdex/store/schema.py`
+- Modify: `src/yapdex/store/connection.py`
 - Modify: `tests/store/test_schema.py`
 - Modify: `tests/store/test_connection.py`
 
@@ -211,7 +211,7 @@ Expected: 2 new failures.
 
 - [ ] **Step 2.3: Bump schema and add table**
 
-In `src/repolens/store/schema.py`, change `SCHEMA_VERSION = 2` to `SCHEMA_VERSION = 3`. Insert this statement into `SCHEMA_STATEMENTS` IMMEDIATELY BEFORE the final `INSERT OR REPLACE INTO meta` statement:
+In `src/yapdex/store/schema.py`, change `SCHEMA_VERSION = 2` to `SCHEMA_VERSION = 3`. Insert this statement into `SCHEMA_STATEMENTS` IMMEDIATELY BEFORE the final `INSERT OR REPLACE INTO meta` statement:
 
 ```python
     """
@@ -228,7 +228,7 @@ In `src/repolens/store/schema.py`, change `SCHEMA_VERSION = 2` to `SCHEMA_VERSIO
 
 - [ ] **Step 2.4: Add v2→v3 migration**
 
-In `src/repolens/store/connection.py`, add an entry to the `_MIGRATIONS` dict for version 2:
+In `src/yapdex/store/connection.py`, add an entry to the `_MIGRATIONS` dict for version 2:
 
 ```python
     2: [
@@ -252,7 +252,7 @@ In `src/repolens/store/connection.py`, add an entry to the `_MIGRATIONS` dict fo
 ```bash
 .venv/Scripts/python.exe -m pytest tests/store -v
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/store tests/store
+.venv/Scripts/python.exe -m ruff check src/yapdex/store tests/store
 ```
 
 Expected: all green.
@@ -260,7 +260,7 @@ Expected: all green.
 - [ ] **Step 2.6: Commit**
 
 ```bash
-git add src/repolens/store/schema.py src/repolens/store/connection.py tests/store/test_schema.py tests/store/test_connection.py
+git add src/yapdex/store/schema.py src/yapdex/store/connection.py tests/store/test_schema.py tests/store/test_connection.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): schema v3 — add symbols_fts virtual table + v2→v3 migration"
 ```
 
@@ -269,9 +269,9 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): schema 
 ## Task 3: Maintain `symbols_fts` in writes + reindex
 
 **Files:**
-- Modify: `src/repolens/store/writes.py`
-- Modify: `src/repolens/indexer/orchestrator.py`
-- Modify: `src/repolens/incremental/reindex.py`
+- Modify: `src/yapdex/store/writes.py`
+- Modify: `src/yapdex/indexer/orchestrator.py`
+- Modify: `src/yapdex/incremental/reindex.py`
 - Modify: `tests/store/test_writes.py`
 
 Insertions and deletes must keep the FTS table in sync. We use FTS5's `INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild')` pattern at the end of each write transaction. This is the simplest correct approach for v1 — premature optimization (incremental FTS triggers) waits for a benchmark showing it matters.
@@ -317,7 +317,7 @@ If it fails, the FTS table isn't being created or `INSERT INTO symbols_fts(symbo
 
 - [ ] **Step 3.3: Add the rebuild call to `full_reindex`**
 
-In `src/repolens/indexer/orchestrator.py`, find the `set_meta(conn, "last_indexed_commit", commit_hash)` line (it's the last write in the transaction) and add IMMEDIATELY BEFORE it:
+In `src/yapdex/indexer/orchestrator.py`, find the `set_meta(conn, "last_indexed_commit", commit_hash)` line (it's the last write in the transaction) and add IMMEDIATELY BEFORE it:
 
 ```python
             # Rebuild FTS index so symbol-text searches see the new rows.
@@ -326,7 +326,7 @@ In `src/repolens/indexer/orchestrator.py`, find the `set_meta(conn, "last_indexe
 
 - [ ] **Step 3.4: Add the rebuild call to `incremental_reindex`**
 
-In `src/repolens/incremental/reindex.py`, find the `set_meta(conn, "last_indexed_commit", head)` line (inside `with conn:` after Step 3 call-linking) and add IMMEDIATELY BEFORE it:
+In `src/yapdex/incremental/reindex.py`, find the `set_meta(conn, "last_indexed_commit", head)` line (inside `with conn:` after Step 3 call-linking) and add IMMEDIATELY BEFORE it:
 
 ```python
             conn.execute("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild')")
@@ -344,7 +344,7 @@ Expected: all green.
 - [ ] **Step 3.6: Commit**
 
 ```bash
-git add src/repolens/indexer/orchestrator.py src/repolens/incremental/reindex.py tests/store/test_writes.py
+git add src/yapdex/indexer/orchestrator.py src/yapdex/incremental/reindex.py tests/store/test_writes.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(indexer): rebuild symbols_fts on every full + incremental reindex"
 ```
 
@@ -353,21 +353,21 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(indexer): rebui
 ## Task 4: Pydantic types for tool I/O
 
 **Files:**
-- Create: `src/repolens/server/__init__.py`
-- Create: `src/repolens/server/types.py`
+- Create: `src/yapdex/server/__init__.py`
+- Create: `src/yapdex/server/types.py`
 - Create: `tests/server/__init__.py`
 - Create: `tests/server/test_types.py`
 
 Define every model the tools return. These are SHARED across tools and across tests, so they get their own module.
 
-- [ ] **Step 4.1: Create empty `src/repolens/server/__init__.py` and `tests/server/__init__.py`**
+- [ ] **Step 4.1: Create empty `src/yapdex/server/__init__.py` and `tests/server/__init__.py`**
 
 - [ ] **Step 4.2: Write the failing test**
 
 Create `tests/server/test_types.py`:
 
 ```python
-from repolens.server.types import (
+from yapdex.server.types import (
     CallSite,
     ChangesDelta,
     CursorUnknown,
@@ -488,7 +488,7 @@ Expected: 6 ImportErrors.
 
 - [ ] **Step 4.4: Implement types**
 
-Create `src/repolens/server/types.py`:
+Create `src/yapdex/server/types.py`:
 
 ```python
 """Pydantic models for MCP tool input and output.
@@ -584,7 +584,7 @@ class ChangesDelta(BaseModel):
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_types.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: 6 passed; ruff clean.
@@ -592,7 +592,7 @@ Expected: 6 passed; ruff clean.
 - [ ] **Step 4.6: Commit**
 
 ```bash
-git add src/repolens/server/__init__.py src/repolens/server/types.py tests/server/__init__.py tests/server/test_types.py
+git add src/yapdex/server/__init__.py src/yapdex/server/types.py tests/server/__init__.py tests/server/test_types.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): pydantic types for MCP tool I/O (Provenance, SymbolRef, etc.)"
 ```
 
@@ -619,9 +619,9 @@ from pathlib import Path
 
 import pytest
 
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
-from repolens.util.git import head_commit_hash
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import open_store
+from yapdex.util.git import head_commit_hash
 
 
 @pytest.fixture
@@ -630,7 +630,7 @@ def indexed_repo(
 ) -> Iterator[tuple[Path, sqlite3.Connection]]:
     """Materialize tiny_python_repo as a git repo, run full_reindex, yield (repo, conn)."""
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     full_reindex(repo_root=repo, db_path=db, commit_hash=head_commit_hash(repo))
     conn = open_store(db)
     try:
@@ -657,20 +657,20 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "test(server): add in
 ## Task 6: Tool — `pinpoint`
 
 **Files:**
-- Create: `src/repolens/server/tools/__init__.py`
-- Create: `src/repolens/server/tools/pinpoint.py`
+- Create: `src/yapdex/server/tools/__init__.py`
+- Create: `src/yapdex/server/tools/pinpoint.py`
 - Create: `tests/server/test_pinpoint.py`
 
 Exact symbol lookup. L1 only.
 
-- [ ] **Step 6.1: Create `src/repolens/server/tools/__init__.py`** (empty)
+- [ ] **Step 6.1: Create `src/yapdex/server/tools/__init__.py`** (empty)
 
 - [ ] **Step 6.2: Write the failing test**
 
 Create `tests/server/test_pinpoint.py`:
 
 ```python
-from repolens.server.tools.pinpoint import pinpoint
+from yapdex.server.tools.pinpoint import pinpoint
 
 
 def test_pinpoint_finds_top_level_function(indexed_repo):
@@ -720,7 +720,7 @@ Expected: 5 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 6.4: Implement `pinpoint`**
 
-Create `src/repolens/server/tools/pinpoint.py`:
+Create `src/yapdex/server/tools/pinpoint.py`:
 
 ```python
 """`pinpoint` — exact symbol lookup. L1 only."""
@@ -729,7 +729,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Literal
 
-from repolens.server.types import Provenance, SymbolRef
+from yapdex.server.types import Provenance, SymbolRef
 
 
 def pinpoint(
@@ -789,7 +789,7 @@ def _row_to_symbol_ref(row) -> SymbolRef:
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_pinpoint.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: 5 passed, ruff clean.
@@ -797,7 +797,7 @@ Expected: 5 passed, ruff clean.
 - [ ] **Step 6.6: Commit**
 
 ```bash
-git add src/repolens/server/tools/__init__.py src/repolens/server/tools/pinpoint.py tests/server/test_pinpoint.py
+git add src/yapdex/server/tools/__init__.py src/yapdex/server/tools/pinpoint.py tests/server/test_pinpoint.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): pinpoint tool — exact symbol lookup, L1-only"
 ```
 
@@ -806,7 +806,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): pinpoi
 ## Task 7: Tool — `callers`
 
 **Files:**
-- Create: `src/repolens/server/tools/callers.py`
+- Create: `src/yapdex/server/tools/callers.py`
 - Create: `tests/server/test_callers.py`
 
 Returns CallSite records for everything that calls a target symbol. 1-hop by default; transitive via recursive CTE.
@@ -816,7 +816,7 @@ Returns CallSite records for everything that calls a target symbol. 1-hop by def
 Create `tests/server/test_callers.py`:
 
 ```python
-from repolens.server.tools.callers import callers
+from yapdex.server.tools.callers import callers
 
 
 def test_callers_finds_direct_caller(indexed_repo):
@@ -867,7 +867,7 @@ Expected: 5 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 7.3: Implement `callers`**
 
-Create `src/repolens/server/tools/callers.py`:
+Create `src/yapdex/server/tools/callers.py`:
 
 ```python
 """`callers` — who calls this symbol? L1 only."""
@@ -875,7 +875,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from repolens.server.types import CallSite, Provenance, SymbolRef
+from yapdex.server.types import CallSite, Provenance, SymbolRef
 
 __all__ = ["callers"]
 
@@ -1024,7 +1024,7 @@ def _row_to_callsite(row) -> CallSite:
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_callers.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: 5 passed, ruff clean.
@@ -1032,7 +1032,7 @@ Expected: 5 passed, ruff clean.
 - [ ] **Step 7.5: Commit**
 
 ```bash
-git add src/repolens/server/tools/callers.py tests/server/test_callers.py
+git add src/yapdex/server/tools/callers.py tests/server/test_callers.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): callers tool — direct + transitive callers via recursive CTE"
 ```
 
@@ -1041,7 +1041,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): caller
 ## Task 8: Tool — `drill`
 
 **Files:**
-- Create: `src/repolens/server/tools/drill.py`
+- Create: `src/yapdex/server/tools/drill.py`
 - Create: `tests/server/test_drill.py`
 
 Expand a symbol at level 1 (metadata), 2 (L2 summary — null until Plan 04), or 3 (raw source bytes from disk).
@@ -1051,7 +1051,7 @@ Expand a symbol at level 1 (metadata), 2 (L2 summary — null until Plan 04), or
 Create `tests/server/test_drill.py`:
 
 ```python
-from repolens.server.tools.drill import drill
+from yapdex.server.tools.drill import drill
 
 
 def test_drill_level_1_returns_metadata(indexed_repo):
@@ -1097,7 +1097,7 @@ Expected: 4 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 8.3: Implement `drill`**
 
-Create `src/repolens/server/tools/drill.py`:
+Create `src/yapdex/server/tools/drill.py`:
 
 ```python
 """`drill` — expand a symbol at level 1 (metadata), 2 (L2 summary), or 3 (source)."""
@@ -1107,8 +1107,8 @@ import sqlite3
 from pathlib import Path
 from typing import Literal
 
-from repolens.server.tools.pinpoint import _row_to_symbol_ref
-from repolens.server.types import SymbolDetail
+from yapdex.server.tools.pinpoint import _row_to_symbol_ref
+from yapdex.server.types import SymbolDetail
 
 
 def drill(
@@ -1151,7 +1151,7 @@ def drill(
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_drill.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: 4 passed, ruff clean.
@@ -1159,7 +1159,7 @@ Expected: 4 passed, ruff clean.
 - [ ] **Step 8.5: Commit**
 
 ```bash
-git add src/repolens/server/tools/drill.py tests/server/test_drill.py
+git add src/yapdex/server/tools/drill.py tests/server/test_drill.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): drill tool — L1 metadata + L0 source slice (L2 deferred to Plan 04)"
 ```
 
@@ -1168,7 +1168,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): drill 
 ## Task 9: Tool — `repo_overview`
 
 **Files:**
-- Create: `src/repolens/server/tools/repo_overview.py`
+- Create: `src/yapdex/server/tools/repo_overview.py`
 - Create: `tests/server/test_repo_overview.py`
 
 Cold-start summary. Plan 03 ships a structural-only version; Plan 04 will add LLM-generated framework signals.
@@ -1178,7 +1178,7 @@ Cold-start summary. Plan 03 ships a structural-only version; Plan 04 will add LL
 Create `tests/server/test_repo_overview.py`:
 
 ```python
-from repolens.server.tools.repo_overview import repo_overview
+from yapdex.server.tools.repo_overview import repo_overview
 
 
 def test_repo_overview_lists_languages_and_packages(indexed_repo):
@@ -1207,7 +1207,7 @@ Expected: 2 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 9.3: Implement `repo_overview`**
 
-Create `src/repolens/server/tools/repo_overview.py`:
+Create `src/yapdex/server/tools/repo_overview.py`:
 
 ```python
 """`repo_overview` — cold-start structural summary."""
@@ -1215,7 +1215,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from repolens.server.types import RepoOverview
+from yapdex.server.types import RepoOverview
 
 
 def repo_overview(conn: sqlite3.Connection) -> RepoOverview:
@@ -1273,7 +1273,7 @@ def repo_overview(conn: sqlite3.Connection) -> RepoOverview:
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_repo_overview.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: 2 passed, ruff clean.
@@ -1281,7 +1281,7 @@ Expected: 2 passed, ruff clean.
 - [ ] **Step 9.5: Commit**
 
 ```bash
-git add src/repolens/server/tools/repo_overview.py tests/server/test_repo_overview.py
+git add src/yapdex/server/tools/repo_overview.py tests/server/test_repo_overview.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): repo_overview tool — structural v1 (Plan 04 adds framework signals)"
 ```
 
@@ -1290,7 +1290,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): repo_o
 ## Task 10: Tool — `compositional`
 
 **Files:**
-- Create: `src/repolens/server/tools/compositional.py`
+- Create: `src/yapdex/server/tools/compositional.py`
 - Create: `tests/server/test_compositional.py`
 
 JOIN structural filters. Plan 03 supports `calls_pattern` (LIKE-pattern over `callee_name`) and `in_path`. The `role_tags` argument is accepted but matches nothing until Plan 04 populates L2.
@@ -1300,7 +1300,7 @@ JOIN structural filters. Plan 03 supports `calls_pattern` (LIKE-pattern over `ca
 Create `tests/server/test_compositional.py`:
 
 ```python
-from repolens.server.tools.compositional import compositional
+from yapdex.server.tools.compositional import compositional
 
 
 def test_compositional_filters_by_calls_pattern(indexed_repo):
@@ -1352,7 +1352,7 @@ Expected: 5 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 10.3: Implement `compositional`**
 
-Create `src/repolens/server/tools/compositional.py`:
+Create `src/yapdex/server/tools/compositional.py`:
 
 ```python
 """`compositional` — JOIN structural filters (and role_tags placeholder for Plan 04)."""
@@ -1360,8 +1360,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from repolens.server.tools.pinpoint import _row_to_symbol_ref
-from repolens.server.types import SymbolRef
+from yapdex.server.tools.pinpoint import _row_to_symbol_ref
+from yapdex.server.types import SymbolRef
 
 
 def compositional(
@@ -1419,7 +1419,7 @@ def compositional(
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_compositional.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: 5 passed, ruff clean.
@@ -1427,7 +1427,7 @@ Expected: 5 passed, ruff clean.
 - [ ] **Step 10.5: Commit**
 
 ```bash
-git add src/repolens/server/tools/compositional.py tests/server/test_compositional.py
+git add src/yapdex/server/tools/compositional.py tests/server/test_compositional.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): compositional tool — calls_pattern + in_path (role_tags deferred to Plan 04)"
 ```
 
@@ -1436,7 +1436,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): compos
 ## Task 11: Tool — `conceptual`
 
 **Files:**
-- Create: `src/repolens/server/tools/conceptual.py`
+- Create: `src/yapdex/server/tools/conceptual.py`
 - Create: `tests/server/test_conceptual.py`
 
 Keyword-fuzzy lookup via FTS5 over L1 (`name`, `qualified_name`, `signature`). Plan 04 will add an L2 FTS5 and prefer that.
@@ -1446,7 +1446,7 @@ Keyword-fuzzy lookup via FTS5 over L1 (`name`, `qualified_name`, `signature`). P
 Create `tests/server/test_conceptual.py`:
 
 ```python
-from repolens.server.tools.conceptual import conceptual
+from yapdex.server.tools.conceptual import conceptual
 
 
 def test_conceptual_finds_by_keyword_in_qualified_name(indexed_repo):
@@ -1487,7 +1487,7 @@ Expected: 4 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 11.3: Implement `conceptual`**
 
-Create `src/repolens/server/tools/conceptual.py`:
+Create `src/yapdex/server/tools/conceptual.py`:
 
 ```python
 """`conceptual` — keyword-fuzzy symbol lookup via FTS5 over L1 fields.
@@ -1500,8 +1500,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from repolens.server.tools.pinpoint import _row_to_symbol_ref
-from repolens.server.types import SymbolRef
+from yapdex.server.tools.pinpoint import _row_to_symbol_ref
+from yapdex.server.types import SymbolRef
 
 
 def conceptual(
@@ -1535,7 +1535,7 @@ def conceptual(
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_conceptual.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: 4 passed, ruff clean.
@@ -1543,7 +1543,7 @@ Expected: 4 passed, ruff clean.
 - [ ] **Step 11.5: Commit**
 
 ```bash
-git add src/repolens/server/tools/conceptual.py tests/server/test_conceptual.py
+git add src/yapdex/server/tools/conceptual.py tests/server/test_conceptual.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): conceptual tool — FTS5 BM25 over L1 (Plan 04 adds L2 layer)"
 ```
 
@@ -1552,7 +1552,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): concep
 ## Task 12: Tool — `changes_since`
 
 **Files:**
-- Create: `src/repolens/server/tools/changes_since.py`
+- Create: `src/yapdex/server/tools/changes_since.py`
 - Create: `tests/server/test_changes_since.py`
 
 The flagship tool. Plan 03 ships a file-level delta; Plan 04 adds the rich rename/signature-change semantic delta.
@@ -1567,9 +1567,9 @@ Create `tests/server/test_changes_since.py`:
 import subprocess
 from pathlib import Path
 
-from repolens.incremental.reindex import incremental_reindex
-from repolens.server.tools.changes_since import changes_since
-from repolens.server.types import ChangesDelta, CursorUnknown
+from yapdex.incremental.reindex import incremental_reindex
+from yapdex.server.tools.changes_since import changes_since
+from yapdex.server.types import ChangesDelta, CursorUnknown
 
 
 def _git_commit(repo: Path, msg: str) -> None:
@@ -1611,7 +1611,7 @@ def test_changes_since_after_commit_returns_delta(indexed_repo):
     # Add a file + reindex.
     (repo / "newmod.py").write_text("def fresh(): return 1\n")
     _git_commit(repo, "add newmod")
-    incremental_reindex(repo_root=repo, db_path=repo / ".repolens" / "index.db")
+    incremental_reindex(repo_root=repo, db_path=repo / ".yapdex" / "index.db")
 
     res = changes_since(conn, repo_root=repo, last_commit_hash=cursor)
     assert isinstance(res, ChangesDelta)
@@ -1630,7 +1630,7 @@ Expected: 3 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 12.3: Implement `changes_since`**
 
-Create `src/repolens/server/tools/changes_since.py`:
+Create `src/yapdex/server/tools/changes_since.py`:
 
 ```python
 """`changes_since` — file-level delta from a cursor commit to last_indexed_commit.
@@ -1644,10 +1644,10 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from repolens.incremental.diff import diff_files_between
-from repolens.server.tools.pinpoint import _row_to_symbol_ref
-from repolens.server.tools.repo_overview import repo_overview
-from repolens.server.types import ChangesDelta, CursorUnknown, SymbolRef
+from yapdex.incremental.diff import diff_files_between
+from yapdex.server.tools.pinpoint import _row_to_symbol_ref
+from yapdex.server.tools.repo_overview import repo_overview
+from yapdex.server.types import ChangesDelta, CursorUnknown, SymbolRef
 
 
 def changes_since(
@@ -1753,7 +1753,7 @@ def changes_since(
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_changes_since.py -v
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
 ```
 
 Expected: 3 passed, ruff clean.
@@ -1761,21 +1761,21 @@ Expected: 3 passed, ruff clean.
 - [ ] **Step 12.5: Commit**
 
 ```bash
-git add src/repolens/server/tools/changes_since.py tests/server/test_changes_since.py
+git add src/yapdex/server/tools/changes_since.py tests/server/test_changes_since.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server): changes_since tool — file-level delta v1 + CursorUnknown fallback"
 ```
 
 ---
 
-## Task 13: MCP server app + `repolens serve` CLI
+## Task 13: MCP server app + `yapdex serve` CLI
 
 **Files:**
-- Create: `src/repolens/server/app.py`
-- Create: `src/repolens/cli/serve.py`
+- Create: `src/yapdex/server/app.py`
+- Create: `src/yapdex/cli/serve.py`
 - Create: `tests/cli/test_serve.py`
-- Modify: `src/repolens/cli/main.py`
+- Modify: `src/yapdex/cli/main.py`
 
-Wires every tool into a `FastMCP` server reachable via stdio. `repolens serve` opens the index, instantiates the server, runs forever on stdio.
+Wires every tool into a `FastMCP` server reachable via stdio. `yapdex serve` opens the index, instantiates the server, runs forever on stdio.
 
 - [ ] **Step 13.1: Write the failing CLI smoke test**
 
@@ -1784,7 +1784,7 @@ Create `tests/cli/test_serve.py`:
 ```python
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
+from yapdex.cli.main import cli
 
 
 def test_serve_help_shows_command():
@@ -1803,13 +1803,13 @@ def test_serve_errors_on_missing_index(tmp_path):
 
 - [ ] **Step 13.2: Implement the FastMCP app**
 
-Create `src/repolens/server/app.py`:
+Create `src/yapdex/server/app.py`:
 
 ```python
-"""FastMCP server wiring all seven repolens tools.
+"""FastMCP server wiring all seven yapdex tools.
 
 The server is parameterized by an open `sqlite3.Connection` and the repo root.
-Tool function bodies are imported from `repolens.server.tools.*` so they stay
+Tool function bodies are imported from `yapdex.server.tools.*` so they stay
 unit-testable without an MCP transport.
 """
 from __future__ import annotations
@@ -1820,18 +1820,18 @@ from typing import Literal
 
 from mcp.server.fastmcp import FastMCP
 
-from repolens.server.tools.callers import callers as _callers
-from repolens.server.tools.changes_since import changes_since as _changes_since
-from repolens.server.tools.compositional import compositional as _compositional
-from repolens.server.tools.conceptual import conceptual as _conceptual
-from repolens.server.tools.drill import drill as _drill
-from repolens.server.tools.pinpoint import pinpoint as _pinpoint
-from repolens.server.tools.repo_overview import repo_overview as _repo_overview
+from yapdex.server.tools.callers import callers as _callers
+from yapdex.server.tools.changes_since import changes_since as _changes_since
+from yapdex.server.tools.compositional import compositional as _compositional
+from yapdex.server.tools.conceptual import conceptual as _conceptual
+from yapdex.server.tools.drill import drill as _drill
+from yapdex.server.tools.pinpoint import pinpoint as _pinpoint
+from yapdex.server.tools.repo_overview import repo_overview as _repo_overview
 
 
 def build_server(*, conn: sqlite3.Connection, repo_root: Path) -> FastMCP:
     """Construct a FastMCP instance with all seven tools registered."""
-    server = FastMCP("repolens")
+    server = FastMCP("yapdex")
 
     @server.tool()
     def pinpoint(
@@ -1907,18 +1907,18 @@ def build_server(*, conn: sqlite3.Connection, repo_root: Path) -> FastMCP:
 
 - [ ] **Step 13.3: Implement the CLI command**
 
-Create `src/repolens/cli/serve.py`:
+Create `src/yapdex/cli/serve.py`:
 
 ```python
-"""`repolens serve` — start the MCP stdio server."""
+"""`yapdex serve` — start the MCP stdio server."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import click
 
-from repolens.server.app import build_server
-from repolens.store.connection import SchemaTooNewError, open_store
+from yapdex.server.app import build_server
+from yapdex.store.connection import SchemaTooNewError, open_store
 
 
 def register(group: click.Group) -> None:
@@ -1929,10 +1929,10 @@ def register(group: click.Group) -> None:
     def serve(repo: str) -> None:
         """Start the MCP stdio server for the indexed repository."""
         repo_path = Path(repo).resolve()
-        db_path = repo_path / ".repolens" / "index.db"
+        db_path = repo_path / ".yapdex" / "index.db"
         if not db_path.exists():
             raise click.ClickException(
-                f"no index at {db_path} — run 'repolens init' first."
+                f"no index at {db_path} — run 'yapdex init' first."
             )
         try:
             conn = open_store(db_path)
@@ -1946,7 +1946,7 @@ def register(group: click.Group) -> None:
 
 - [ ] **Step 13.4: Wire `serve` into `cli/main.py`**
 
-Replace `src/repolens/cli/main.py` contents with:
+Replace `src/yapdex/cli/main.py` contents with:
 
 ```python
 """click root group."""
@@ -1954,20 +1954,20 @@ from __future__ import annotations
 
 import click
 
-from repolens import __version__
+from yapdex import __version__
 
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
-@click.version_option(__version__, prog_name="repolens")
+@click.version_option(__version__, prog_name="yapdex")
 def cli() -> None:
-    """repolens — local-first MCP code index."""
+    """yapdex — local-first MCP code index."""
 
 
-from repolens.cli.doctor import register as _register_doctor  # noqa: E402
-from repolens.cli.init import register as _register_init  # noqa: E402
-from repolens.cli.reindex import register as _register_reindex  # noqa: E402
-from repolens.cli.serve import register as _register_serve  # noqa: E402
-from repolens.cli.version import register as _register_version  # noqa: E402
+from yapdex.cli.doctor import register as _register_doctor  # noqa: E402
+from yapdex.cli.init import register as _register_init  # noqa: E402
+from yapdex.cli.reindex import register as _register_reindex  # noqa: E402
+from yapdex.cli.serve import register as _register_serve  # noqa: E402
+from yapdex.cli.version import register as _register_version  # noqa: E402
 
 _register_version(cli)
 _register_init(cli)
@@ -1980,7 +1980,7 @@ _register_serve(cli)
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/cli/test_serve.py -v
-.venv/Scripts/python.exe -m repolens serve --help
+.venv/Scripts/python.exe -m yapdex serve --help
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
 .venv/Scripts/python.exe -m ruff check src tests
 ```
@@ -1990,8 +1990,8 @@ Expected: serve smoke tests pass; help text shown; full suite green; ruff clean.
 - [ ] **Step 13.6: Commit**
 
 ```bash
-git add src/repolens/server/app.py src/repolens/cli/serve.py src/repolens/cli/main.py tests/cli/test_serve.py
-git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(cli): 'repolens serve' starts FastMCP stdio server with all 7 tools"
+git add src/yapdex/server/app.py src/yapdex/cli/serve.py src/yapdex/cli/main.py tests/cli/test_serve.py
+git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(cli): 'yapdex serve' starts FastMCP stdio server with all 7 tools"
 ```
 
 ---
@@ -2002,7 +2002,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(cli): 'repolens
 - Create: `tests/integration/test_mcp_server_e2e.py`
 - Modify: `D:/project_something/README.md`
 
-End-to-end: spin up `repolens serve` in a subprocess, talk to it over stdio using `mcp.client`, verify the seven tools respond correctly. Then dogfood manually.
+End-to-end: spin up `yapdex serve` in a subprocess, talk to it over stdio using `mcp.client`, verify the seven tools respond correctly. Then dogfood manually.
 
 - [ ] **Step 14.1: Write the integration test**
 
@@ -2039,7 +2039,7 @@ async def test_mcp_server_lists_seven_tools(tiny_repo_path: Path, tmp_path: Path
 
     # Build the index up-front (the server doesn't auto-init).
     subprocess.run(
-        [sys.executable, "-m", "repolens", "init", "--repo", str(work), "--no-hooks"],
+        [sys.executable, "-m", "yapdex", "init", "--repo", str(work), "--no-hooks"],
         check=True, capture_output=True,
     )
 
@@ -2048,7 +2048,7 @@ async def test_mcp_server_lists_seven_tools(tiny_repo_path: Path, tmp_path: Path
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "repolens", "serve", "--repo", str(work)],
+        args=["-m", "yapdex", "serve", "--repo", str(work)],
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
@@ -2071,7 +2071,7 @@ async def test_mcp_pinpoint_returns_authenticate(tiny_repo_path: Path, tmp_path:
     _git(work, "add", "-A")
     _git(work, "commit", "-m", "init")
     subprocess.run(
-        [sys.executable, "-m", "repolens", "init", "--repo", str(work), "--no-hooks"],
+        [sys.executable, "-m", "yapdex", "init", "--repo", str(work), "--no-hooks"],
         check=True, capture_output=True,
     )
 
@@ -2080,7 +2080,7 @@ async def test_mcp_pinpoint_returns_authenticate(tiny_repo_path: Path, tmp_path:
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "repolens", "serve", "--repo", str(work)],
+        args=["-m", "yapdex", "serve", "--repo", str(work)],
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
@@ -2127,7 +2127,7 @@ If the MCP client API has shifted (the import paths for `ClientSession` / `Stdio
 
 ```bash
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m pytest --cov=src/repolens --cov-report=term 2>&1 | tail -5
+.venv/Scripts/python.exe -m pytest --cov=src/yapdex --cov-report=term 2>&1 | tail -5
 .venv/Scripts/python.exe -m ruff check src tests
 ```
 
@@ -2138,7 +2138,7 @@ Expected: full suite green; coverage ≥ 85% overall; ruff clean.
 Replace `D:/project_something/README.md` with:
 
 ```markdown
-# repolens
+# yapdex
 
 Local-first MCP server that gives AI agents a token-efficient semantic codebase index.
 
@@ -2159,35 +2159,35 @@ python -m venv .venv
 
 ```bash
 cd /path/to/your/python/repo
-python -m repolens init        # builds .repolens/index.db; installs git hooks
-python -m repolens serve       # start the MCP stdio server (Ctrl-C to stop)
+python -m yapdex init        # builds .yapdex/index.db; installs git hooks
+python -m yapdex serve       # start the MCP stdio server (Ctrl-C to stop)
 ```
 
-Hook up `repolens serve` to Claude Desktop / Claude Code by adding to your MCP config (e.g. `claude_desktop_config.json`):
+Hook up `yapdex serve` to Claude Desktop / Claude Code by adding to your MCP config (e.g. `claude_desktop_config.json`):
 
 ```json
 {
   "mcpServers": {
-    "repolens": {
+    "yapdex": {
       "command": "/absolute/path/to/.venv/bin/python",
-      "args": ["-m", "repolens", "serve", "--repo", "/absolute/path/to/your/repo"]
+      "args": ["-m", "yapdex", "serve", "--repo", "/absolute/path/to/your/repo"]
     }
   }
 }
 ```
 
-The server exposes seven tools: `pinpoint`, `callers`, `compositional`, `conceptual`, `changes_since`, `drill`, `repo_overview`. See [the spec](docs/specs/2026-05-10-repolens-design.md) §3 for argument shapes.
+The server exposes seven tools: `pinpoint`, `callers`, `compositional`, `conceptual`, `changes_since`, `drill`, `repo_overview`. See [the spec](docs/specs/2026-05-10-yapdex-design.md) §3 for argument shapes.
 
 ## Roadmap
 
 | Plan | Status | Description |
 |---|---|---|
-| 01 — L1 indexer foundation | done | `repolens init` builds a queryable SQLite index |
+| 01 — L1 indexer foundation | done | `yapdex init` builds a queryable SQLite index |
 | 02 — Incremental reindex + git hooks | done | diff-driven updates, post-commit hooks |
 | 03 — MCP server + 7 tools | done | AI consumption surface (FastMCP stdio) |
 | 04 — L2 lazy semantic cache + delta computer | upcoming | Ollama-backed summaries; rich changes_since |
 | 05 — L3 embeddings | deferred | conceptual queries via FTS5 in v1 |
-| 06 — `repolens-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
+| 06 — `yapdex-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
 | 07 — Polish + docs + demo | upcoming | publish + market |
 
 ## License
@@ -2201,13 +2201,13 @@ Run these commands manually and visually inspect:
 
 ```bash
 cd "D:/project_something"
-rm -rf .repolens
-.venv/Scripts/python.exe -m repolens init --repo .
+rm -rf .yapdex
+.venv/Scripts/python.exe -m yapdex init --repo .
 # In one terminal:
-.venv/Scripts/python.exe -m repolens serve --repo .
+.venv/Scripts/python.exe -m yapdex serve --repo .
 ```
 
-In a second terminal, talk to the server with a small Python REPL using `mcp.client.stdio.stdio_client`. Verify each of the seven tools returns sensible results against the repolens self-index. (You can also quickly test by piping a JSON-RPC handshake through stdin.) Document any rough edges.
+In a second terminal, talk to the server with a small Python REPL using `mcp.client.stdio.stdio_client`. Verify each of the seven tools returns sensible results against the yapdex self-index. (You can also quickly test by piping a JSON-RPC handshake through stdin.) Document any rough edges.
 
 - [ ] **Step 14.7: Commit + final wrap-up**
 
@@ -2227,9 +2227,9 @@ After Task 14, you should have:
 - New modules: `server/types.py`, `server/app.py`, `server/tools/{pinpoint,callers,compositional,conceptual,changes_since,drill,repo_overview}.py`, `cli/serve.py`.
 - Schema bumped to v3 (forward migration v2→v3 adds `symbols_fts`).
 - All Plan 01 + 02 tests still pass; ~30+ new tests added.
-- `python -m repolens serve` runs an MCP stdio server backed by the L1 index.
+- `python -m yapdex serve` runs an MCP stdio server backed by the L1 index.
 - A real MCP client (Claude Desktop / Claude Code) can connect and call all 7 tools.
 
-**What ships at end of Plan 03:** the user can hook `repolens serve` into Claude Desktop and an AI agent can immediately use `pinpoint`, `callers`, `changes_since`, etc. to navigate the user's codebase. Most tools return useful answers right away; tools that depend on the L2 cache (`role_tags` filtering, `level=2` drilling, semantic deltas) gracefully report empty/null until Plan 04 ships.
+**What ships at end of Plan 03:** the user can hook `yapdex serve` into Claude Desktop and an AI agent can immediately use `pinpoint`, `callers`, `changes_since`, etc. to navigate the user's codebase. Most tools return useful answers right away; tools that depend on the L2 cache (`role_tags` filtering, `level=2` drilling, semantic deltas) gracefully report empty/null until Plan 04 ships.
 
 **What's still deferred:** L2 lazy semantic cache + Ollama integration (Plan 04); rich rename/signature-change deltas in `changes_since` (Plan 04); benchmark (Plan 06); polish + demo (Plan 07).

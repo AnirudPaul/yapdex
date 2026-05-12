@@ -4,21 +4,21 @@ import time
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from repolens.indexer.orchestrator import full_reindex
-from repolens.semantic.worker import L2Worker
-from repolens.store.connection import open_store
-from repolens.store.writes import enqueue_l2
-from repolens.util.git import head_commit_hash
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.semantic.worker import L2Worker
+from yapdex.store.connection import open_store
+from yapdex.store.writes import enqueue_l2
+from yapdex.util.git import head_commit_hash
 
 
 def _seed_indexed_repo(git_python_repo) -> tuple[Path, str]:
     repo = git_python_repo()
     full_reindex(
         repo_root=repo,
-        db_path=repo / ".repolens" / "index.db",
+        db_path=repo / ".yapdex" / "index.db",
         commit_hash=head_commit_hash(repo),
     )
-    conn = open_store(repo / ".repolens" / "index.db")
+    conn = open_store(repo / ".yapdex" / "index.db")
     try:
         ch = conn.execute(
             "SELECT content_hash FROM symbols WHERE qualified_name='pkg.auth.authenticate'"
@@ -32,7 +32,7 @@ def _seed_indexed_repo(git_python_repo) -> tuple[Path, str]:
 
 def test_worker_drains_one_pending_entry(git_python_repo):
     repo, ch = _seed_indexed_repo(git_python_repo)
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
 
     client = MagicMock()
     client.generate_json.return_value = json.dumps({
@@ -66,10 +66,10 @@ def test_worker_drains_one_pending_entry(git_python_repo):
 
 
 def test_worker_marks_failure_on_ollama_error(git_python_repo):
-    from repolens.semantic.ollama import OllamaError
+    from yapdex.semantic.ollama import OllamaError
 
     repo, ch = _seed_indexed_repo(git_python_repo)
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
 
     client = MagicMock()
     client.generate_json.side_effect = OllamaError("boom")

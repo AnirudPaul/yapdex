@@ -4,8 +4,8 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
-from repolens.store.connection import open_store
+from yapdex.cli.main import cli
+from yapdex.store.connection import open_store
 
 
 def _make_indexed(tiny_repo_path: Path, work: Path) -> None:
@@ -29,7 +29,7 @@ def test_warm_enqueues_all_public_symbols(tiny_repo_path: Path, tmp_path: Path):
     assert res.exit_code == 0, res.output
     assert "enqueued" in res.output.lower()
 
-    conn = open_store(work / ".repolens" / "index.db")
+    conn = open_store(work / ".yapdex" / "index.db")
     try:
         n = conn.execute("SELECT COUNT(*) FROM l2_queue").fetchone()[0]
         assert n > 0

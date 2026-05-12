@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from repolens.hooks.install import (
+from yapdex.hooks.install import (
     HOOK_NAMES,
     install_hooks,
     uninstall_hooks,
@@ -23,8 +23,8 @@ def test_install_creates_each_hook(tmp_path: Path):
         p = tmp_path / ".git" / "hooks" / name
         assert p.exists(), f"hook missing: {name}"
         body = p.read_text()
-        assert "REPOLENS_HOOK_MARKER" in body
-        assert "repolens" in body
+        assert "YAPDEX_HOOK_MARKER" in body
+        assert "yapdex" in body
 
 
 def test_install_is_idempotent(tmp_path: Path):
@@ -46,7 +46,7 @@ def test_install_preserves_existing_user_hook(tmp_path: Path):
     install_hooks(tmp_path)
     body = p.read_text()
     assert "echo 'user hook ran'" in body
-    assert "REPOLENS_HOOK_MARKER" in body
+    assert "YAPDEX_HOOK_MARKER" in body
 
 
 def test_uninstall_removes_only_our_block(tmp_path: Path):
@@ -57,7 +57,7 @@ def test_uninstall_removes_only_our_block(tmp_path: Path):
     uninstall_hooks(tmp_path)
     body = p.read_text()
     assert "echo 'user hook ran'" in body
-    assert "REPOLENS_HOOK_MARKER" not in body
+    assert "YAPDEX_HOOK_MARKER" not in body
 
 
 def test_install_errors_on_non_git_dir(tmp_path: Path):
@@ -70,10 +70,10 @@ def test_install_uses_absolute_python_path(tmp_path: Path):
 
     Hooks run with whatever PATH git inherits; bare `python` may resolve to
     a different interpreter (system Python on Windows is the common case)
-    where repolens isn't importable. The hook silently fails in that case
+    where yapdex isn't importable. The hook silently fails in that case
     (`|| true`), which is exactly the bug Plan-02 dogfooding caught.
     """
     _git_init(tmp_path)
     install_hooks(tmp_path, python_executable="/custom/path/to/python")
     body = (tmp_path / ".git" / "hooks" / "post-commit").read_text()
-    assert '"/custom/path/to/python" -m repolens reindex' in body
+    assert '"/custom/path/to/python" -m yapdex reindex' in body

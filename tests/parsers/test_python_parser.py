@@ -1,4 +1,4 @@
-from repolens.parsers.python_parser import parse_python
+from yapdex.parsers.python_parser import parse_python
 
 SAMPLE = b'''"""Auth module."""
 from os import path

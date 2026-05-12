@@ -1,6 +1,6 @@
 import sqlite3
 
-from repolens.store.schema import SCHEMA_STATEMENTS, SCHEMA_VERSION
+from yapdex.store.schema import SCHEMA_STATEMENTS, SCHEMA_VERSION
 
 
 def test_schema_version_is_int():

@@ -1,4 +1,4 @@
-"""End-to-end: clone fixture → git init → repolens init → query SQLite directly."""
+"""End-to-end: clone fixture → git init → yapdex init → query SQLite directly."""
 from __future__ import annotations
 
 import shutil
@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
-from repolens.store.connection import open_store
-from repolens.store.schema import SCHEMA_VERSION
+from yapdex.cli.main import cli
+from yapdex.store.connection import open_store
+from yapdex.store.schema import SCHEMA_VERSION
 
 
 def _git_init_with_commit(target: Path) -> str:
@@ -36,7 +36,7 @@ def test_init_then_query(tiny_repo_path: Path, tmp_path: Path):
     result = runner.invoke(cli, ["init", "--repo", str(work)])
     assert result.exit_code == 0, result.output
 
-    db = work / ".repolens" / "index.db"
+    db = work / ".yapdex" / "index.db"
     assert db.exists()
 
     conn = open_store(db)

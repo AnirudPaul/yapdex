@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from repolens.semantic.ollama import OllamaClient, OllamaError
+from yapdex.semantic.ollama import OllamaClient, OllamaError
 
 
 def _mock_transport(handler):

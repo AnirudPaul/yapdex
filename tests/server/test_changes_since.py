@@ -2,11 +2,11 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from repolens.incremental.reindex import incremental_reindex
-from repolens.server.tools.changes_since import changes_since
-from repolens.server.types import ChangesDelta, CursorUnknown
-from repolens.store.connection import open_store
-from repolens.util.git import head_commit_hash
+from yapdex.incremental.reindex import incremental_reindex
+from yapdex.server.tools.changes_since import changes_since
+from yapdex.server.types import ChangesDelta, CursorUnknown
+from yapdex.store.connection import open_store
+from yapdex.util.git import head_commit_hash
 
 
 def _git_commit(repo: Path, msg: str) -> None:
@@ -48,7 +48,7 @@ def test_changes_since_after_commit_returns_delta(indexed_repo):
     # Add a file + reindex.
     (repo / "newmod.py").write_text("def fresh(): return 1\n")
     _git_commit(repo, "add newmod")
-    incremental_reindex(repo_root=repo, db_path=repo / ".repolens" / "index.db")
+    incremental_reindex(repo_root=repo, db_path=repo / ".yapdex" / "index.db")
 
     res = changes_since(conn, repo_root=repo, last_commit_hash=cursor)
     assert isinstance(res, ChangesDelta)
@@ -65,10 +65,10 @@ def test_changes_since_returns_rich_delta_for_signature_change(
     (Rename detection of in-place renames is a v2 fix — see plan docs. We test
     the reliably-working signature-change path here.)
     """
-    from repolens.indexer.orchestrator import full_reindex
+    from yapdex.indexer.orchestrator import full_reindex
 
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     cursor_commit = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=cursor_commit)
 
@@ -110,10 +110,10 @@ def test_changes_since_detects_content_hash_move_as_rename(
     those are not detected as renames in v1. Here we test the case that DOES
     work: a content-preserving move via direct snapshot manipulation.
     """
-    from repolens.indexer.orchestrator import full_reindex
+    from yapdex.indexer.orchestrator import full_reindex
 
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     cursor_commit = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=cursor_commit)
 

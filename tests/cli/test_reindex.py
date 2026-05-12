@@ -4,7 +4,7 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
+from yapdex.cli.main import cli
 
 
 def _git_commit(repo: Path, msg: str) -> None:
@@ -55,9 +55,9 @@ def test_reindex_rebuild_populates_snapshots(git_python_repo: Callable[[], Path]
     runner.invoke(cli, ["init", "--repo", str(repo), "--no-hooks"])
     res = runner.invoke(cli, ["reindex", "--repo", str(repo), "--rebuild"])
     assert res.exit_code == 0
-    from repolens.store.connection import open_store
-    from repolens.util.git import head_commit_hash
-    conn = open_store(repo / ".repolens" / "index.db")
+    from yapdex.store.connection import open_store
+    from yapdex.util.git import head_commit_hash
+    conn = open_store(repo / ".yapdex" / "index.db")
     try:
         head = head_commit_hash(repo)
         n_sym = conn.execute(

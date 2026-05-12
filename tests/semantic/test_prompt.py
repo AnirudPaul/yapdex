@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from repolens.semantic.prompt import (
+from yapdex.semantic.prompt import (
     L2Generation,
     PromptInputs,
     build_prompt,

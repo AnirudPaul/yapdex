@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
 
-from repolens.store.connection import open_store
-from repolens.store.writes import (
+from yapdex.store.connection import open_store
+from yapdex.store.writes import (
     append_commit_history,
     delete_file_and_all_records,
     dequeue_l2,
@@ -319,7 +319,7 @@ def test_dequeue_l2_drops_after_too_many_attempts(tmp_db_path: Path):
         enqueue_l2(conn, content_hash="e" * 64, enqueued_at=100)
         for _ in range(5):
             mark_l2_failed(conn, content_hash="e" * 64, error="boom")
-        from repolens.store.writes import L2_MAX_ATTEMPTS
+        from yapdex.store.writes import L2_MAX_ATTEMPTS
         assert L2_MAX_ATTEMPTS == 5
         assert dequeue_l2(conn) is None
     finally:
@@ -440,7 +440,7 @@ def test_append_commit_history_cascades_snapshot_eviction(tmp_db_path: Path):
                 (ch,),
             )
             append_commit_history(conn, commit_hash=ch, indexed_at=i)
-        from repolens.store.writes import COMMIT_HISTORY_CAP
+        from yapdex.store.writes import COMMIT_HISTORY_CAP
         for i in range(5, COMMIT_HISTORY_CAP + 3):
             ch = f"{i:040x}"
             append_commit_history(conn, commit_hash=ch, indexed_at=i)

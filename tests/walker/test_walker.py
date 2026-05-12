@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from repolens.walker.walker import walk_repo
+from yapdex.walker.walker import walk_repo
 
 
 def _make(repo: Path, rel: str, content: str = "") -> Path:
@@ -57,8 +57,8 @@ def test_respects_gitignore(tmp_path: Path):
     assert paths == ["real.py"]
 
 
-def test_respects_repolensignore(tmp_path: Path):
-    _make(tmp_path, ".repolensignore", "ignored.py\n")
+def test_respects_yapdexignore(tmp_path: Path):
+    _make(tmp_path, ".yapdexignore", "ignored.py\n")
     _make(tmp_path, "ignored.py", "")
     _make(tmp_path, "real.py", "")
 

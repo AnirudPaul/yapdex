@@ -1,8 +1,8 @@
 import sqlite3
 from pathlib import Path
 
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import open_store
 
 
 def test_full_reindex_populates_files_symbols(tiny_repo_path: Path, tmp_db_path: Path):

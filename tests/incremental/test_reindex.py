@@ -2,10 +2,10 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from repolens.incremental.reindex import IncrementalResult, incremental_reindex
-from repolens.indexer.orchestrator import full_reindex
-from repolens.store.connection import open_store
-from repolens.util.git import head_commit_hash
+from yapdex.incremental.reindex import IncrementalResult, incremental_reindex
+from yapdex.indexer.orchestrator import full_reindex
+from yapdex.store.connection import open_store
+from yapdex.util.git import head_commit_hash
 
 
 def _git_commit(repo: Path, msg: str) -> str:
@@ -18,7 +18,7 @@ def _git_commit(repo: Path, msg: str) -> str:
 
 
 def _full_reindex(repo: Path) -> Path:
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     full_reindex(repo_root=repo, db_path=db, commit_hash=head_commit_hash(repo))
     return db
 

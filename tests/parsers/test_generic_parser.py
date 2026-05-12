@@ -1,4 +1,4 @@
-from repolens.parsers.generic_parser import parse_generic
+from yapdex.parsers.generic_parser import parse_generic
 
 
 def test_typescript_finds_function_declaration():

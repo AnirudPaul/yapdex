@@ -1,6 +1,6 @@
 from click.testing import CliRunner
 
-from repolens.cli.main import cli
+from yapdex.cli.main import cli
 
 
 def test_bench_help_lists_options():

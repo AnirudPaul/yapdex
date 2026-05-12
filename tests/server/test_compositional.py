@@ -1,4 +1,4 @@
-from repolens.server.tools.compositional import compositional
+from yapdex.server.tools.compositional import compositional
 
 
 def test_compositional_filters_by_calls_pattern(indexed_repo):
@@ -22,7 +22,7 @@ def test_compositional_filters_by_in_path(indexed_repo):
 
 def test_compositional_role_tags_filter_works(indexed_repo):
     """When L2 is populated, role_tags filter matches symbols."""
-    from repolens.store.writes import upsert_semantic_cache
+    from yapdex.store.writes import upsert_semantic_cache
     _, conn = indexed_repo
 
     auth_row = conn.execute(

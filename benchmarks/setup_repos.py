@@ -14,8 +14,9 @@ from pathlib import Path
 REPOS = {
     "click": {
         "url": "https://github.com/pallets/click.git",
-        # click v8.1.7 — small, stable, well-documented.
-        "sha": "f714d83d51f9b7c1eaa05d306b724dec5cb20a73",
+        # click v8.1.7 tag — small, stable, well-documented.
+        # Verified via `git rev-list -n 1 8.1.7` against pallets/click.
+        "sha": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
     },
 }
 

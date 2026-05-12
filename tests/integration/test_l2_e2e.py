@@ -26,14 +26,14 @@ async def test_drill_level_2_returns_seeded_l2_summary_via_mcp(
     _git(work, "add", "-A")
     _git(work, "commit", "-m", "init")
     subprocess.run(
-        [sys.executable, "-m", "repolens", "init", "--repo", str(work), "--no-hooks"],
+        [sys.executable, "-m", "yapdex", "init", "--repo", str(work), "--no-hooks"],
         check=True, capture_output=True,
     )
 
     # Seed L2 directly for the authenticate symbol.
-    from repolens.store.connection import open_store
-    from repolens.store.writes import upsert_semantic_cache
-    conn = open_store(work / ".repolens" / "index.db")
+    from yapdex.store.connection import open_store
+    from yapdex.store.writes import upsert_semantic_cache
+    conn = open_store(work / ".yapdex" / "index.db")
     try:
         ch = conn.execute(
             "SELECT content_hash FROM symbols WHERE qualified_name='pkg.auth.authenticate'"
@@ -56,7 +56,7 @@ async def test_drill_level_2_returns_seeded_l2_summary_via_mcp(
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "repolens", "serve", "--repo", str(work), "--no-l2"],
+        args=["-m", "yapdex", "serve", "--repo", str(work), "--no-l2"],
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:

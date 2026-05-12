@@ -1,10 +1,10 @@
-from repolens.semantic.cache import (
+from yapdex.semantic.cache import (
     get_cached,
     lookup_many_or_enqueue,
     lookup_or_enqueue,
 )
-from repolens.store.connection import open_store
-from repolens.store.writes import upsert_semantic_cache
+from yapdex.store.connection import open_store
+from yapdex.store.writes import upsert_semantic_cache
 
 
 def _seed(conn, ch="a" * 64):

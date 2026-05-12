@@ -1,4 +1,4 @@
-# repolens — Plan 05: Structural Delta Computer
+# yapdex — Plan 05: Structural Delta Computer
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -15,7 +15,7 @@
 ## File Structure (created or modified by this plan)
 
 ```
-src/repolens/
+src/yapdex/
 ├── store/
 │   ├── schema.py                  [MODIFIED] bump to v5; add symbol_snapshots + call_snapshots
 │   ├── connection.py              [MODIFIED] register v4→v5 migration
@@ -57,8 +57,8 @@ tests/
 ## Task 1: Schema v5 — `symbol_snapshots` + `call_snapshots` tables
 
 **Files:**
-- Modify: `src/repolens/store/schema.py`
-- Modify: `src/repolens/store/connection.py`
+- Modify: `src/yapdex/store/schema.py`
+- Modify: `src/yapdex/store/connection.py`
 - Modify: `tests/store/test_schema.py`
 - Modify: `tests/store/test_connection.py`
 
@@ -151,7 +151,7 @@ Expected: new failures.
 
 - [ ] **Step 1.3: Bump schema + add tables**
 
-In `src/repolens/store/schema.py`:
+In `src/yapdex/store/schema.py`:
 - Change `SCHEMA_VERSION = 4` to `SCHEMA_VERSION = 5`.
 - Insert these statements into `SCHEMA_STATEMENTS` IMMEDIATELY BEFORE the final `INSERT OR REPLACE INTO meta` line:
 
@@ -184,7 +184,7 @@ In `src/repolens/store/schema.py`:
 
 - [ ] **Step 1.4: Add v4→v5 migration**
 
-In `src/repolens/store/connection.py`, add the `4:` entry to `_MIGRATIONS`:
+In `src/yapdex/store/connection.py`, add the `4:` entry to `_MIGRATIONS`:
 
 ```python
     4: [
@@ -220,8 +220,8 @@ In `src/repolens/store/connection.py`, add the `4:` entry to `_MIGRATIONS`:
 ```bash
 .venv/Scripts/python.exe -m pytest tests/store -v 2>&1 | tail -10
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/store tests/store
-git add src/repolens/store/schema.py src/repolens/store/connection.py tests/store/test_schema.py tests/store/test_connection.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/store tests/store
+git add src/yapdex/store/schema.py src/yapdex/store/connection.py tests/store/test_schema.py tests/store/test_connection.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): schema v5 — symbol_snapshots + call_snapshots + v4→v5 migration"
 ```
 
@@ -230,7 +230,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): schema 
 ## Task 2: Snapshot write + prune helpers
 
 **Files:**
-- Modify: `src/repolens/store/writes.py`
+- Modify: `src/yapdex/store/writes.py`
 - Modify: `tests/store/test_writes.py`
 
 Three functions:
@@ -243,7 +243,7 @@ Three functions:
 Append to `tests/store/test_writes.py`:
 
 ```python
-from repolens.store.writes import (
+from yapdex.store.writes import (
     write_call_snapshots,
     write_symbol_snapshots,
 )
@@ -356,7 +356,7 @@ def test_append_commit_history_cascades_snapshot_eviction(tmp_db_path: Path):
             )
             append_commit_history(conn, commit_hash=ch, indexed_at=i)
         # Force eviction by exceeding the cap.
-        from repolens.store.writes import COMMIT_HISTORY_CAP
+        from yapdex.store.writes import COMMIT_HISTORY_CAP
         # Insert beyond cap to force at least one eviction.
         for i in range(5, COMMIT_HISTORY_CAP + 3):
             ch = f"{i:040x}"
@@ -387,7 +387,7 @@ Expected: 4 new failures.
 
 - [ ] **Step 2.3: Implement helpers**
 
-Append to `src/repolens/store/writes.py`:
+Append to `src/yapdex/store/writes.py`:
 
 ```python
 def write_symbol_snapshots(conn: sqlite3.Connection, *, commit_hash: str) -> None:
@@ -476,8 +476,8 @@ def append_commit_history(
 ```bash
 .venv/Scripts/python.exe -m pytest tests/store/test_writes.py -v 2>&1 | tail -10
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/store tests/store
-git add src/repolens/store/writes.py tests/store/test_writes.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/store tests/store
+git add src/yapdex/store/writes.py tests/store/test_writes.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): snapshot writers + commit_history cascades evictions to snapshots"
 ```
 
@@ -486,7 +486,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(store): snapsho
 ## Task 3: Wire snapshot writes into `full_reindex`
 
 **Files:**
-- Modify: `src/repolens/indexer/orchestrator.py`
+- Modify: `src/yapdex/indexer/orchestrator.py`
 - Modify: `tests/indexer/test_orchestrator.py`
 
 After all symbols + calls are inserted (Plan-01 logic), capture them as a snapshot under the just-indexed commit_hash.
@@ -537,10 +537,10 @@ Expected: 1 failure (snapshot tables empty).
 
 - [ ] **Step 3.3: Wire snapshots into `full_reindex`**
 
-In `src/repolens/indexer/orchestrator.py`, update the import block to add `write_call_snapshots` and `write_symbol_snapshots`:
+In `src/yapdex/indexer/orchestrator.py`, update the import block to add `write_call_snapshots` and `write_symbol_snapshots`:
 
 ```python
-from repolens.store.writes import (
+from yapdex.store.writes import (
     append_commit_history,
     insert_call,
     insert_file,
@@ -567,8 +567,8 @@ Find the line inside `full_reindex` where it does `append_commit_history(conn, c
 ```bash
 .venv/Scripts/python.exe -m pytest tests/indexer/test_orchestrator.py -v 2>&1 | tail -10
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/indexer tests/indexer
-git add src/repolens/indexer/orchestrator.py tests/indexer/test_orchestrator.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/indexer tests/indexer
+git add src/yapdex/indexer/orchestrator.py tests/indexer/test_orchestrator.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(indexer): full_reindex captures symbol + call snapshots per commit"
 ```
 
@@ -577,7 +577,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(indexer): full_
 ## Task 4: Wire snapshot writes into `incremental_reindex`
 
 **Files:**
-- Modify: `src/repolens/incremental/reindex.py`
+- Modify: `src/yapdex/incremental/reindex.py`
 - Modify: `tests/incremental/test_reindex.py`
 
 Same idea: after the incremental update finishes, capture the new state under the new HEAD commit_hash.
@@ -622,12 +622,12 @@ Expected: 1 failure.
 
 - [ ] **Step 4.3: Wire snapshots into `incremental_reindex`**
 
-In `src/repolens/incremental/reindex.py`:
+In `src/yapdex/incremental/reindex.py`:
 
 Update the import block to include the snapshot writers:
 
 ```python
-from repolens.store.writes import (
+from yapdex.store.writes import (
     append_commit_history,
     delete_file_and_all_records,
     insert_call,
@@ -667,8 +667,8 @@ Walk through `reindex.py` and find every `append_commit_history` call. There sho
 ```bash
 .venv/Scripts/python.exe -m pytest tests/incremental -v 2>&1 | tail -10
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/incremental tests/incremental
-git add src/repolens/incremental/reindex.py tests/incremental/test_reindex.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/incremental tests/incremental
+git add src/yapdex/incremental/reindex.py tests/incremental/test_reindex.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(incremental): capture snapshots on every incremental_reindex path"
 ```
 
@@ -677,7 +677,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(incremental): c
 ## Task 5: Delta types
 
 **Files:**
-- Modify: `src/repolens/server/types.py`
+- Modify: `src/yapdex/server/types.py`
 - Modify: `tests/server/test_types.py`
 
 Extend `ChangesDelta` with the rich fields. Add new types: `SymbolRename`, `SignatureChange`, `EdgeChange`.
@@ -687,7 +687,7 @@ Extend `ChangesDelta` with the rich fields. Add new types: `SymbolRename`, `Sign
 Append to `tests/server/test_types.py`:
 
 ```python
-from repolens.server.types import (
+from yapdex.server.types import (
     EdgeChange,
     SignatureChange,
     SymbolRename,
@@ -746,7 +746,7 @@ Expected: 4 new failures.
 
 - [ ] **Step 5.3: Extend types**
 
-In `src/repolens/server/types.py`, append these new model classes AFTER the existing `ChangesDelta`:
+In `src/yapdex/server/types.py`, append these new model classes AFTER the existing `ChangesDelta`:
 
 ```python
 class SymbolRename(BaseModel):
@@ -798,8 +798,8 @@ class ChangesDelta(BaseModel):
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_types.py -v
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
-git add src/repolens/server/types.py tests/server/test_types.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
+git add src/yapdex/server/types.py tests/server/test_types.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server/types): add SymbolRename/SignatureChange/EdgeChange + extend ChangesDelta"
 ```
 
@@ -808,8 +808,8 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server/types): 
 ## Task 6: Delta computer module
 
 **Files:**
-- Create: `src/repolens/delta/__init__.py`
-- Create: `src/repolens/delta/compute.py`
+- Create: `src/yapdex/delta/__init__.py`
+- Create: `src/yapdex/delta/compute.py`
 - Create: `tests/delta/__init__.py`
 - Create: `tests/delta/test_compute.py`
 
@@ -828,9 +828,9 @@ Algorithm:
 cd "D:/project_something"
 .venv/Scripts/python.exe -c "
 from pathlib import Path
-Path('src/repolens/delta').mkdir(parents=True, exist_ok=True)
+Path('src/yapdex/delta').mkdir(parents=True, exist_ok=True)
 Path('tests/delta').mkdir(parents=True, exist_ok=True)
-Path('src/repolens/delta/__init__.py').touch()
+Path('src/yapdex/delta/__init__.py').touch()
 Path('tests/delta/__init__.py').touch()
 "
 ```
@@ -843,8 +843,8 @@ Create `tests/delta/test_compute.py`:
 """Unit tests for the delta computer. Seeds snapshot rows directly."""
 from pathlib import Path
 
-from repolens.delta.compute import compute_delta
-from repolens.store.connection import open_store
+from yapdex.delta.compute import compute_delta
+from yapdex.store.connection import open_store
 
 
 def _seed_symbol_snapshot(
@@ -1014,7 +1014,7 @@ Expected: 6 errors / `ModuleNotFoundError`.
 
 - [ ] **Step 6.4: Implement**
 
-Create `src/repolens/delta/compute.py`:
+Create `src/yapdex/delta/compute.py`:
 
 ```python
 """Diff two snapshot sets (symbol + call) into a structured delta.
@@ -1164,8 +1164,8 @@ def compute_delta(
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/delta -v
-.venv/Scripts/python.exe -m ruff check src/repolens/delta tests/delta
-git add src/repolens/delta/__init__.py src/repolens/delta/compute.py tests/delta/__init__.py tests/delta/test_compute.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/delta tests/delta
+git add src/yapdex/delta/__init__.py src/yapdex/delta/compute.py tests/delta/__init__.py tests/delta/test_compute.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(delta): structural delta computer (renames + signature changes + edges)"
 ```
 
@@ -1176,7 +1176,7 @@ Expected: 6 passed; ruff clean.
 ## Task 7: Update `changes_since` to use the delta computer
 
 **Files:**
-- Modify: `src/repolens/server/tools/changes_since.py`
+- Modify: `src/yapdex/server/tools/changes_since.py`
 - Modify: `tests/server/test_changes_since.py`
 
 When both endpoint commits have snapshot rows, return the rich delta. Otherwise fall back to the Plan-03 file-level delta (already working).
@@ -1194,10 +1194,10 @@ def test_changes_since_returns_rich_delta_for_signature_change(
     (Rename detection of in-place renames is a v2 fix — see plan docs. We test
     the reliably-working signature-change path here.)
     """
-    from repolens.indexer.orchestrator import full_reindex
+    from yapdex.indexer.orchestrator import full_reindex
 
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     cursor_commit = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=cursor_commit)
 
@@ -1241,10 +1241,10 @@ def test_changes_since_detects_content_hash_move_as_rename(
     those are not detected as renames in v1. Here we test the case that DOES
     work: a content-preserving move via direct snapshot manipulation.
     """
-    from repolens.indexer.orchestrator import full_reindex
+    from yapdex.indexer.orchestrator import full_reindex
 
     repo = git_python_repo()
-    db = repo / ".repolens" / "index.db"
+    db = repo / ".yapdex" / "index.db"
     cursor_commit = head_commit_hash(repo)
     full_reindex(repo_root=repo, db_path=db, commit_hash=cursor_commit)
 
@@ -1294,7 +1294,7 @@ Expected: 1 new failure.
 
 - [ ] **Step 7.3: Update `changes_since`**
 
-Replace `src/repolens/server/tools/changes_since.py` ENTIRELY with:
+Replace `src/yapdex/server/tools/changes_since.py` ENTIRELY with:
 
 ```python
 """`changes_since` — delta from a cursor commit to last_indexed_commit.
@@ -1316,11 +1316,11 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from repolens.delta.compute import compute_delta
-from repolens.incremental.diff import diff_files_between
-from repolens.server.tools.pinpoint import _row_to_symbol_ref
-from repolens.server.tools.repo_overview import repo_overview
-from repolens.server.types import (
+from yapdex.delta.compute import compute_delta
+from yapdex.incremental.diff import diff_files_between
+from yapdex.server.tools.pinpoint import _row_to_symbol_ref
+from yapdex.server.tools.repo_overview import repo_overview
+from yapdex.server.types import (
     ChangesDelta,
     CursorUnknown,
     EdgeChange,
@@ -1484,21 +1484,21 @@ def _snapshot_dict_to_symbol_ref(d: dict, commit_hash: str) -> SymbolRef:
 ```bash
 .venv/Scripts/python.exe -m pytest tests/server/test_changes_since.py -v
 .venv/Scripts/python.exe -m pytest -q 2>&1 | tail -3
-.venv/Scripts/python.exe -m ruff check src/repolens/server tests/server
-git add src/repolens/server/tools/changes_since.py tests/server/test_changes_since.py
+.venv/Scripts/python.exe -m ruff check src/yapdex/server tests/server
+git add src/yapdex/server/tools/changes_since.py tests/server/test_changes_since.py
 git -c user.email=aniru@local -c user.name=Aniru commit -m "feat(server/changes_since): rich structural delta when snapshots are available"
 ```
 
 ---
 
-## Task 8: Backfill — `repolens reindex --rebuild` re-anchors snapshots
+## Task 8: Backfill — `yapdex reindex --rebuild` re-anchors snapshots
 
 **Files:**
 - (no source code changes; this task is a verification + documentation step)
 
-The `_do_full_rebuild` path in `incremental_reindex` already calls `full_reindex`, which after Task 3 writes snapshots. But existing v4 databases (pre-Plan-05) have NO snapshots for their current commit until the next reindex. Document this clearly: tell users to run `repolens reindex --rebuild` after upgrading to populate snapshots for HEAD.
+The `_do_full_rebuild` path in `incremental_reindex` already calls `full_reindex`, which after Task 3 writes snapshots. But existing v4 databases (pre-Plan-05) have NO snapshots for their current commit until the next reindex. Document this clearly: tell users to run `yapdex reindex --rebuild` after upgrading to populate snapshots for HEAD.
 
-- [ ] **Step 8.1: Add a regression test that confirms `repolens reindex --rebuild` populates snapshots**
+- [ ] **Step 8.1: Add a regression test that confirms `yapdex reindex --rebuild` populates snapshots**
 
 Append to `tests/cli/test_reindex.py`:
 
@@ -1510,9 +1510,9 @@ def test_reindex_rebuild_populates_snapshots(git_python_repo: Callable[[], Path]
     runner.invoke(cli, ["init", "--repo", str(repo), "--no-hooks"])
     res = runner.invoke(cli, ["reindex", "--repo", str(repo), "--rebuild"])
     assert res.exit_code == 0
-    from repolens.store.connection import open_store
-    from repolens.util.git import head_commit_hash
-    conn = open_store(repo / ".repolens" / "index.db")
+    from yapdex.store.connection import open_store
+    from yapdex.util.git import head_commit_hash
+    conn = open_store(repo / ".yapdex" / "index.db")
     try:
         head = head_commit_hash(repo)
         n_sym = conn.execute(
@@ -1574,7 +1574,7 @@ async def test_changes_since_returns_signature_change(tiny_repo_path: Path, tmp_
     _git(work, "add", "-A")
     _git(work, "commit", "-m", "init")
     subprocess.run(
-        [sys.executable, "-m", "repolens", "init", "--repo", str(work), "--no-hooks"],
+        [sys.executable, "-m", "yapdex", "init", "--repo", str(work), "--no-hooks"],
         check=True, capture_output=True,
     )
 
@@ -1593,7 +1593,7 @@ async def test_changes_since_returns_signature_change(tiny_repo_path: Path, tmp_
     _git(work, "add", "-A")
     _git(work, "commit", "-m", "add audit kwarg")
     subprocess.run(
-        [sys.executable, "-m", "repolens", "reindex", "--repo", str(work)],
+        [sys.executable, "-m", "yapdex", "reindex", "--repo", str(work)],
         check=True, capture_output=True,
     )
 
@@ -1602,7 +1602,7 @@ async def test_changes_since_returns_signature_change(tiny_repo_path: Path, tmp_
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "repolens", "serve", "--repo", str(work), "--no-l2"],
+        args=["-m", "yapdex", "serve", "--repo", str(work), "--no-l2"],
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
@@ -1649,7 +1649,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "test(integration): r
 Replace `D:/project_something/README.md` with:
 
 ```markdown
-# repolens
+# yapdex
 
 Local-first MCP server that gives AI agents a token-efficient semantic codebase index.
 
@@ -1669,13 +1669,13 @@ python -m venv .venv
 
 ```bash
 cd /path/to/your/python/repo
-python -m repolens init        # builds .repolens/index.db; installs git hooks
-python -m repolens serve       # MCP stdio server
-python -m repolens warm        # (optional) eagerly enqueue all symbols for L2 generation
+python -m yapdex init        # builds .yapdex/index.db; installs git hooks
+python -m yapdex serve       # MCP stdio server
+python -m yapdex warm        # (optional) eagerly enqueue all symbols for L2 generation
 ```
 
 If [Ollama](https://ollama.ai/) is running locally with the configured model
-(default `qwen2.5:7b`), `repolens serve` populates L2 summaries on demand.
+(default `qwen2.5:7b`), `yapdex serve` populates L2 summaries on demand.
 Without Ollama, the L2-dependent tools degrade gracefully.
 
 ### Rich `changes_since` deltas
@@ -1695,7 +1695,7 @@ between files without changing their bodies ARE detected. True in-place
 rename detection is a v2 fix (needs a separate body-only hash).
 
 If you're upgrading from a Plan-04-or-earlier database, run
-`python -m repolens reindex --rebuild` once to populate snapshots for the
+`python -m yapdex reindex --rebuild` once to populate snapshots for the
 current HEAD. Without this, the rich delta is only available between commits
 both indexed after the upgrade.
 
@@ -1704,9 +1704,9 @@ both indexed after the upgrade.
 ```json
 {
   "mcpServers": {
-    "repolens": {
+    "yapdex": {
       "command": "/absolute/path/to/.venv/bin/python",
-      "args": ["-m", "repolens", "serve", "--repo", "/absolute/path/to/your/repo"]
+      "args": ["-m", "yapdex", "serve", "--repo", "/absolute/path/to/your/repo"]
     }
   }
 }
@@ -1719,12 +1719,12 @@ Seven tools: `pinpoint`, `callers`, `compositional`, `conceptual`,
 
 | Plan | Status | Description |
 |---|---|---|
-| 01 — L1 indexer foundation | done | `repolens init` builds a queryable SQLite index |
+| 01 — L1 indexer foundation | done | `yapdex init` builds a queryable SQLite index |
 | 02 — Incremental reindex + git hooks | done | diff-driven updates, post-commit hooks |
 | 03 — MCP server + 7 tools | done | AI consumption surface (FastMCP stdio) |
 | 04 — L2 lazy semantic cache | done | Ollama-backed summaries, lazy generation |
 | 05 — Structural delta computer | done | rich `changes_since` (renames + signature changes + edges) |
-| 06 — `repolens-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
+| 06 — `yapdex-bench` | upcoming | reproducible benchmark vs aider/claude-code/grep |
 | 07 — Polish + docs + demo | upcoming | publish + market |
 
 ## License
@@ -1742,7 +1742,7 @@ git -c user.email=aniru@local -c user.name=Aniru commit -m "docs: README updated
 - [ ] **Step 10.3: Dogfooding diagnostic (controller will do this manually after task 10)**
 
 The user/controller manually exercises:
-1. `repolens init --repo .` on the repolens repo.
+1. `yapdex init --repo .` on the yapdex repo.
 2. Make a renamed-function commit. Verify the rename appears in `changes_since`.
 3. Make a signature-change commit. Verify it appears.
 4. Reset 11+ commits and confirm `CursorUnknown` shows up correctly.

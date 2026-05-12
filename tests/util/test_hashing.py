@@ -1,4 +1,4 @@
-from repolens.util.hashing import content_hash
+from yapdex.util.hashing import content_hash
 
 
 def test_identical_input_yields_identical_hash():

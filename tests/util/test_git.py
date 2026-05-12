@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from repolens.util.git import head_commit_hash
+from yapdex.util.git import head_commit_hash
 
 
 @pytest.fixture
