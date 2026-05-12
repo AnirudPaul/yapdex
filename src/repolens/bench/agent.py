@@ -21,12 +21,19 @@ from dataclasses import dataclass
 _TOOL_LINE = re.compile(r"^\s*TOOL\s*:\s*(\S+)\s+(.+)$", re.MULTILINE | re.IGNORECASE)
 _ANSWER_LINE = re.compile(r"^\s*ANSWER\s*:\s*(.+)$", re.MULTILINE | re.DOTALL | re.IGNORECASE)
 
+MAX_TOOLESS_REJECTIONS = 2
+
 
 _SYSTEM_PROMPT = """\
 You are answering a question about a codebase. You have access to tools listed below.
 
-You MUST call at least one tool before answering — the question cannot be answered from
-general knowledge; it requires inspecting THIS codebase.
+You are answering a question about a SPECIFIC codebase that you have NOT seen before.
+Even if the codebase superficially resembles a project you know (e.g. a famous OSS lib),
+the actual symbols, file paths, and function names in THIS repo may differ from your
+training memory. Answering from memory will be WRONG.
+
+You MUST call at least one tool before emitting ANSWER. Your FIRST response in this
+conversation MUST be a TOOL: line. NEVER emit ANSWER on your first response.
 
 To call a tool, emit exactly one line on its own:
   TOOL: <tool_name> <JSON args>
@@ -108,6 +115,8 @@ def run_agent(
     tokens_in = 0
     tokens_out = 0
     tool_calls = 0
+    tool_attempts = 0
+    tooless_rejections = 0
     last_response_text = ""
 
     for _ in range(max_turns):
@@ -119,11 +128,25 @@ def run_agent(
 
         kind, name, body = _parse_first(content)
         if kind == "answer":
+            if tool_attempts == 0 and tooless_rejections < MAX_TOOLESS_REJECTIONS and len(tools) > 0:
+                tooless_rejections += 1
+                messages.append({"role": "assistant", "content": content})
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        "You answered without calling any tool. The question is about a "
+                        "SPECIFIC codebase you have not seen — you cannot answer from general "
+                        "knowledge. Call a tool first (e.g., TOOL: <name> <args>) to inspect "
+                        "the actual code, THEN emit ANSWER. Try again."
+                    ),
+                })
+                continue
             return AgentResult(
                 response=body, tokens_in=tokens_in, tokens_out=tokens_out,
                 tool_calls=tool_calls, timeout=False,
             )
         if kind == "tool":
+            tool_attempts += 1
             tool = tools_by_name.get(name)
             if tool is None:
                 messages.append({"role": "assistant", "content": content})

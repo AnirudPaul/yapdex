@@ -170,3 +170,93 @@ def test_system_prompt_requires_tool_use_when_tools_available():
     assert "do not also emit" in rendered.lower() or "do not emit both" in rendered.lower()
     assert "TOOL:" in rendered
     assert "ANSWER:" in rendered
+
+
+def test_run_agent_rejects_first_turn_answer_without_tool_use():
+    """If the model emits ANSWER on turn 1 with zero tool calls, the agent
+    must NOT accept it — must re-prompt and force a tool call.
+    """
+    from repolens.bench.agent import AgentTool, run_agent
+
+    # Mock client that emits ANSWER on turn 1, then a real tool call on turn 2.
+    class MockClient:
+        def __init__(self):
+            self.calls = 0
+        def chat(self, *, messages):
+            self.calls += 1
+            if self.calls == 1:
+                return {
+                    "message": {"content": "ANSWER: foo"},
+                    "prompt_eval_count": 10, "eval_count": 5,
+                }
+            elif self.calls == 2:
+                return {
+                    "message": {"content": 'TOOL: dummy {"arg": "x"}'},
+                    "prompt_eval_count": 20, "eval_count": 8,
+                }
+            else:
+                return {
+                    "message": {"content": "ANSWER: bar"},
+                    "prompt_eval_count": 30, "eval_count": 10,
+                }
+
+    tool = AgentTool(name="dummy", description="d", run=lambda args: "tool result")
+    client = MockClient()
+    result = run_agent(client, model="x", question="q", tools=[tool], max_turns=8)
+
+    # The first ANSWER was rejected; the model then called the tool; the second ANSWER accepted.
+    assert result.response == "bar"
+    assert result.tool_calls == 1
+    assert client.calls == 3
+
+
+def test_run_agent_accepts_first_turn_answer_when_no_tools():
+    """If the runner has no tools at all, the first-turn ANSWER is fine
+    (the agent has nothing else to do).
+    """
+    from repolens.bench.agent import run_agent
+
+    class MockClient:
+        def chat(self, *, messages):
+            return {
+                "message": {"content": "ANSWER: trivial"},
+                "prompt_eval_count": 5, "eval_count": 3,
+            }
+
+    result = run_agent(MockClient(), model="x", question="q", tools=[], max_turns=8)
+    assert result.response == "trivial"
+    assert result.tool_calls == 0
+
+
+def test_run_agent_eventually_accepts_persistent_tooless_answer():
+    """If the model is stubbornly tool-free, after MAX_TOOLESS_REJECTIONS
+    we accept the answer rather than loop forever.
+    """
+    from repolens.bench.agent import AgentTool, run_agent
+
+    class MockClient:
+        def __init__(self):
+            self.calls = 0
+        def chat(self, *, messages):
+            self.calls += 1
+            return {
+                "message": {"content": "ANSWER: stubborn"},
+                "prompt_eval_count": 10, "eval_count": 5,
+            }
+
+    tool = AgentTool(name="dummy", description="d", run=lambda args: "x")
+    client = MockClient()
+    result = run_agent(client, model="x", question="q", tools=[tool], max_turns=8)
+    assert result.response == "stubborn"
+    assert result.tool_calls == 0
+    # 1 initial + 2 rejections (== MAX_TOOLESS_REJECTIONS) = 3 chat calls before accept
+    assert client.calls == 3
+
+
+def test_system_prompt_has_first_turn_rule():
+    """The prompt must explicitly forbid first-turn ANSWER."""
+    from repolens.bench.agent import _SYSTEM_PROMPT
+    rendered = _SYSTEM_PROMPT.format(tool_descriptions="  - dummy: desc")
+    text = rendered.lower()
+    assert "first response" in text and "tool:" in text
+    assert "never emit answer on your first response" in text or "must be a tool" in text
