@@ -1,10 +1,15 @@
+import re
 from unittest.mock import MagicMock
 
 import pytest  # noqa: F401
 
 from repolens.bench.agent import (
+    _ANSWER_LINE,
+    _SYSTEM_PROMPT,
+    _TOOL_LINE,
     AgentResult,
     AgentTool,
+    _parse_first,
     run_agent,
 )
 
@@ -105,3 +110,24 @@ def test_run_agent_times_out():
     )
     assert res.timeout is True
     assert res.tool_calls == 3
+
+
+def test_parse_first_recognizes_lowercase_answer():
+    """qwen2.5-coder:7b writes 'Answer:' — must be recognized as terminal."""
+    kind, name, body = _parse_first("Answer: hello world")
+    assert kind == "answer"
+    assert body == "hello world"
+
+
+def test_parse_first_recognizes_mixed_case_tool():
+    """Models sometimes lowercase 'tool'. Accept it."""
+    kind, name, body = _parse_first('tool: grep {"pattern": "foo"}')
+    assert kind == "tool"
+    assert name == "grep"
+    assert '"pattern": "foo"' in body
+
+
+def test_answer_regex_has_ignorecase_flag():
+    """Regression guard: ensure the flag stays set."""
+    assert _ANSWER_LINE.flags & re.IGNORECASE
+    assert _TOOL_LINE.flags & re.IGNORECASE

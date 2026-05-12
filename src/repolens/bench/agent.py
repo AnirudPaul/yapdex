@@ -18,8 +18,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-_TOOL_LINE = re.compile(r"^\s*TOOL\s*:\s*(\S+)\s+(.+)$", re.MULTILINE)
-_ANSWER_LINE = re.compile(r"^\s*ANSWER\s*:\s*(.+)$", re.MULTILINE | re.DOTALL)
+_TOOL_LINE = re.compile(r"^\s*TOOL\s*:\s*(\S+)\s+(.+)$", re.MULTILINE | re.IGNORECASE)
+_ANSWER_LINE = re.compile(r"^\s*ANSWER\s*:\s*(.+)$", re.MULTILINE | re.DOTALL | re.IGNORECASE)
 
 
 _SYSTEM_PROMPT = """\
